@@ -9,9 +9,13 @@
   <ItemGroup>
     <None Remove="Entities\" />
     <None Remove="Exceptions\" />
+    <None Remove="Interfaces\" />
+    <None Remove="Projections\" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Entities\" />
     <Folder Include="Exceptions\" />
+    <Folder Include="Interfaces\" />
+    <Folder Include="Projections\" />
   </ItemGroup>
 </Project>

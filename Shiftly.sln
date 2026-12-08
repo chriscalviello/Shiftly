@@ -5,6 +5,12 @@ VisualStudioVersion = 25.0.1706.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Domain", "Domain\Domain.csproj", "{28083FC9-CEC2-4E1D-89F9-78BE9767EB9F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataAccess", "DataAccess\DataAccess.csproj", "{F0086D7B-3372-4579-835E-59F29ECCFE3D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "API", "API\API.csproj", "{CCDA46B1-6C9A-44EE-9032-ACA6A2FB06C6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application", "Application\Application.csproj", "{DA066947-DFAB-4B94-A867-42E6AA392F0C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +21,18 @@ Global
 		{28083FC9-CEC2-4E1D-89F9-78BE9767EB9F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{28083FC9-CEC2-4E1D-89F9-78BE9767EB9F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{28083FC9-CEC2-4E1D-89F9-78BE9767EB9F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F0086D7B-3372-4579-835E-59F29ECCFE3D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F0086D7B-3372-4579-835E-59F29ECCFE3D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F0086D7B-3372-4579-835E-59F29ECCFE3D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F0086D7B-3372-4579-835E-59F29ECCFE3D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CCDA46B1-6C9A-44EE-9032-ACA6A2FB06C6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CCDA46B1-6C9A-44EE-9032-ACA6A2FB06C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CCDA46B1-6C9A-44EE-9032-ACA6A2FB06C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CCDA46B1-6C9A-44EE-9032-ACA6A2FB06C6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA066947-DFAB-4B94-A867-42E6AA392F0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA066947-DFAB-4B94-A867-42E6AA392F0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA066947-DFAB-4B94-A867-42E6AA392F0C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA066947-DFAB-4B94-A867-42E6AA392F0C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
