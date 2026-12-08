@@ -1,0 +1,166 @@
+﻿using Application.DTOs;
+using Application.Interfaces;
+using Domain.Exceptions;
+using Microsoft.AspNetCore.Mvc;
+
+// For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+
+namespace API.Controllers
+{
+    /// <summary>
+    /// Endpoints for managing organizations
+    /// </summary>
+    [ApiController]
+    [Route("api/[controller]")]
+    public class OrganizationsController : Controller
+    {
+        private readonly IOrganizationService _organizationService;
+
+        public OrganizationsController(IOrganizationService organizationService)
+        {
+            _organizationService = organizationService;
+        }
+
+        /// <summary>
+        /// Get an organization by its unique identifier
+        /// </summary>
+        /// <param name="identifier">The unique identifier of the organization</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>The organization details</returns>
+        [HttpGet("{identifier:guid}")]
+        [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<OrganizationDto>> GetOrganization(Guid identifier, CancellationToken ct = default)
+        {
+            try
+            {
+                var organization = await _organizationService.GetByIdentifierAsync(identifier, ct);
+                return Ok(organization);
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Get all organizations with pagination
+        /// </summary>
+        /// <param name="page">Page number (default: 1)</param>
+        /// <param name="pageSize">Number of items per page (default: 20)</param>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <returns>Paginated list of organizations</returns>
+        [HttpGet]
+        [ProducesResponseType(typeof(PagedResult<OrganizationDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<PagedResult<OrganizationDto>>> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+        {
+            var organizations = await _organizationService.GetAllOrganizationsAsync(page, pageSize, cancellationToken);
+
+            return Ok(organizations);
+        }
+
+        /// <summary>
+        /// Update an organization's name
+        /// </summary>
+        /// <param name="identifier">The unique identifier of the organization</param>
+        /// <param name="request">Update details (name)</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>No content on success</returns>
+        [HttpPut("{identifier:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> Update(
+            Guid identifier,
+            [FromBody] UpdateOrganizationRequest request,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                await _organizationService.UpdateOrganizationAsync(identifier, request, ct);
+                return NoContent();
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+
+        /// <summary>
+        /// Create a new organization
+        /// </summary>
+        /// <param name="request">Organization creation details (name)</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>Location header with the new organization's identifier</returns>
+        [HttpPost]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> Create(
+            [FromBody] CreateOrganizationRequest request,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                var identifier = await _organizationService.CreateOrganizationAsync(request, ct);
+
+                return Created(
+                    Url.Action("GetOrganization", new { identifier }),
+                    null
+                );
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+
+        /// <summary>
+        /// Delete an organization and all its charging stations (cascade delete)
+        /// </summary>
+        /// <param name="organizationIdentifier">The unique identifier of the organization to delete</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>No content on success</returns>
+        [HttpDelete("{organizationIdentifier:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> DeleteOrganization(
+            Guid organizationIdentifier,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                await _organizationService.DeleteOrganizationAsync(organizationIdentifier, ct);
+                return NoContent();
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+    }
+}
+

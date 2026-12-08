@@ -5,6 +5,7 @@ namespace Domain.Entities;
 public class Organization
 {
     public int Id { get; private set; }
+    public Guid Identifier { get; set; }
     public string Name { get; private set; } = null!;
 
     private readonly List<Department> _departments = new();
@@ -18,6 +19,7 @@ public class Organization
             throw new DomainException("Name is required.");
 
         Name = name.Trim();
+        Identifier = Guid.NewGuid();
     }
 
     public void UpdateName(string name)
