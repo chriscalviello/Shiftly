@@ -6,6 +6,7 @@ namespace DataAccess
 	public class AppDbContext : DbContext
     {
 		public DbSet<Organization> Organizations => Set<Organization>();
+        public DbSet<Department> Departments => Set<Department>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -16,6 +17,12 @@ namespace DataAccess
             modelBuilder.Entity<Organization>(entity =>
             {
                 entity.HasKey(o => o.Id);
+
+                entity.Property(o => o.Identifier)
+                    .IsRequired();
+
+                entity.HasIndex(o => o.Identifier)
+                    .IsUnique();
 
                 entity.Property(o => o.Name)
                     .IsRequired()
@@ -34,6 +41,12 @@ namespace DataAccess
             modelBuilder.Entity<Department>(entity =>
             {
                 entity.HasKey(d => d.Id);
+
+                entity.Property(o => o.Identifier)
+                    .IsRequired();
+
+                entity.HasIndex(o => o.Identifier)
+                    .IsUnique();
 
                 entity.Property(d => d.Name)
                     .IsRequired()

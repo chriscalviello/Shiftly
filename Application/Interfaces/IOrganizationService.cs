@@ -9,6 +9,17 @@ namespace Application.Interfaces
         Task<Guid> CreateOrganizationAsync(CreateOrganizationRequest request, CancellationToken ct = default);
         Task UpdateOrganizationAsync(Guid identifier, UpdateOrganizationRequest request, CancellationToken ct = default);
         Task DeleteOrganizationAsync(Guid identifier, CancellationToken ct = default);
+        Task<IReadOnlyList<DepartmentDto>> GetDepartmentsByOrganizationAsync(Guid identifier, CancellationToken ct);
+        Task<Guid> AddDepartmentAsync(
+            Guid organizationIdentifier,
+            CreateDepartmentRequest request,
+            CancellationToken ct = default);
+        Task UpdateDepartmentAsync(
+            Guid organizationIdentifier,
+            Guid departmentIdentifier,
+            UpdateDepartmentRequest request,
+            CancellationToken ct = default);
+        Task RemoveDepartmentAsync(Guid organizationIdentifier, Guid departmentIdentifier, CancellationToken ct = default);
     }
 }
 

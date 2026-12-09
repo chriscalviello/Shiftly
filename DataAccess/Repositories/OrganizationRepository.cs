@@ -2,6 +2,7 @@
 using Domain.Interfaces;
 using Domain.Projections;
 using Microsoft.EntityFrameworkCore;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace DataAccess.Repositories
 {
@@ -21,9 +22,16 @@ namespace DataAccess.Repositories
 
         public void Delete(Organization organization) => _context.Organizations.Remove(organization);
 
-        public async Task<Organization?> GetEntityAsync(Guid identifier, CancellationToken ct = default)
+        public async Task<Organization?> GetEntityAsync(Guid identifier, bool includeDepartments = false, CancellationToken ct = default)
         {
-            return await _context.Organizations
+            var query = _context.Organizations.AsTracking();
+
+            if (includeDepartments)
+            {
+                query = query.Include(c => c.Departments);
+            }
+
+            return await query
                 .FirstOrDefaultAsync(g => g.Identifier == identifier, ct);
         }
 
