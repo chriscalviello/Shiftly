@@ -21,9 +21,16 @@ namespace DataAccess.Repositories
 
         public void Delete(Department department) => _context.Departments.Remove(department);
 
-        public async Task<Department?> GetEntityAsync(Guid identifier, CancellationToken ct = default)
+        public async Task<Department?> GetEntityAsync(Guid identifier, bool includeEmployees = false, CancellationToken ct = default)
         {
-            return await _context.Departments
+            var query = _context.Departments.AsTracking();
+
+            if (includeEmployees)
+            {
+                query = query.Include(c => c.Employees);
+            }
+
+            return await query
                 .FirstOrDefaultAsync(g => g.Identifier == identifier, ct);
         }
 

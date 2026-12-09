@@ -34,9 +34,9 @@ namespace Domain.Entities
             Name = name.Trim();
         }
 
-        public void AddEmployee(Employee employee)
+        public Guid AddEmployee(string firstName, string lastName)
         {
-            ArgumentNullException.ThrowIfNull(employee);
+            var employee = new Employee(this, firstName, lastName);
 
             if (_employees.Any(e => e.Id == employee.Id))
             {
@@ -44,6 +44,8 @@ namespace Domain.Entities
             }
 
             _employees.Add(employee);
+
+            return employee.Identifier;
         }
 
         public bool RemoveEmployee(int employeeId)
@@ -51,6 +53,13 @@ namespace Domain.Entities
             var employee = GetEmployee(employeeId);
 
             return _employees.Remove(employee);
+        }
+
+        public void UpdateEmployee(int employeeId, string firstName, string lastName)
+        {
+            var employee = GetEmployee(employeeId);
+
+            employee.UpdateName(firstName, lastName);
         }
 
         public Employee GetEmployee(int employeeId)

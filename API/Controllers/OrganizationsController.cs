@@ -129,7 +129,7 @@ namespace API.Controllers
         }
 
         /// <summary>
-        /// Delete an organization and all its charging stations (cascade delete)
+        /// Delete an organization and all its departments (cascade delete)
         /// </summary>
         /// <param name="organizationIdentifier">The unique identifier of the organization to delete</param>
         /// <param name="ct">Cancellation token</param>
@@ -231,7 +231,8 @@ namespace API.Controllers
         /// <summary>
         /// Update an organization's name
         /// </summary>
-        /// <param name="identifier">The unique identifier of the organization</param>
+        /// <param name="organizationIdentifier">The unique identifier of the organization</param>
+        /// <param name="departmentIdentifier">The unique identifier of the department</param>
         /// <param name="request">Update details (name)</param>
         /// <param name="ct">Cancellation token</param>
         /// <returns>No content on success</returns>
