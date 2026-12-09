@@ -53,7 +53,7 @@ namespace Application.Services
 
             var department = organization.Departments
                 .FirstOrDefault(c => c.Identifier == departmentIdentifier)
-                ?? throw new EntityNotFoundException($"Department with identifier #{departmentIdentifier} not found within the charging station.");
+                ?? throw new EntityNotFoundException($"Department with identifier #{departmentIdentifier} not found within the organization.");
 
             organization.UpdateDepartment(department.Id, request.Name);
 
@@ -67,7 +67,7 @@ namespace Application.Services
 
             var department = organization.Departments
                 .FirstOrDefault(c => c.Identifier == departmentIdentifier)
-                ?? throw new EntityNotFoundException($"Department with identifier #{departmentIdentifier} not found within the charging station.");
+                ?? throw new EntityNotFoundException($"Department with identifier #{departmentIdentifier} not found within the organization.");
 
             organization.RemoveDepartment(department.Id);
 
