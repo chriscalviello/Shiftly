@@ -5,6 +5,7 @@ namespace Domain.Entities
     public class Department
     {
         public int Id { get; private set; }
+        public Guid Identifier { get; private set; }
         public string Name { get; private set; } = null!;
 
         public int OrganizationId { get; private set; }
@@ -15,12 +16,15 @@ namespace Domain.Entities
 
         private Department() { }
 
-        public Department(string name)
+        public Department(string name, Organization organization)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new DomainException("Name is required.");
 
             Name = name.Trim();
+            Identifier = Guid.NewGuid();
+            Organization = organization ?? throw new ArgumentNullException(nameof(organization));
+            OrganizationId = organization.Id;
         }
 
         public void UpdateName(string name)

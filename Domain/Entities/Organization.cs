@@ -1,11 +1,12 @@
-﻿using Domain.Exceptions;
+﻿using System.Xml.Linq;
+using Domain.Exceptions;
 
 namespace Domain.Entities;
 
 public class Organization
 {
     public int Id { get; private set; }
-    public Guid Identifier { get; set; }
+    public Guid Identifier { get; private set; }
     public string Name { get; private set; } = null!;
 
     private readonly List<Department> _departments = new();
@@ -29,25 +30,34 @@ public class Organization
         Name = name.Trim();
     }
 
-    public void AddDepartment(Department department)
+    public Guid AddDepartment(string departmentName)
     {
-        ArgumentNullException.ThrowIfNull(department);
-
         if (_departments.Any(d =>
-            string.Equals(d.Name, department.Name,
+            string.Equals(d.Name, departmentName,
                 StringComparison.OrdinalIgnoreCase)))
         {
             throw new DomainException("Department already exists.");
         }
 
+        var department = new Department(departmentName, this);
+
         _departments.Add(department);
+
+        return department.Identifier;
     }
 
-    public bool RemoveDepartment(int departmentId)
+    public void UpdateDepartment(int departmentId, string departmentName)
     {
         var department = GetDepartment(departmentId);
 
-        return _departments.Remove(department);
+        department.UpdateName(departmentName);
+    }
+
+    public void RemoveDepartment(int departmentId)
+    {
+        var department = GetDepartment(departmentId);
+
+        _departments.Remove(department);
     }
 
     public Department GetDepartment(int departmentId)

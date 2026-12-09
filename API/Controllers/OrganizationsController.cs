@@ -139,13 +139,144 @@ namespace API.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> DeleteOrganization(
+        public async Task<IActionResult> Delete(
             Guid organizationIdentifier,
             CancellationToken ct = default)
         {
             try
             {
                 await _organizationService.DeleteOrganizationAsync(organizationIdentifier, ct);
+                return NoContent();
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+
+        /// <summary>
+        /// Get all department's data within the organization
+        /// </summary>
+        /// <param name="identifier">The unique identifier of the organization</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns></returns>
+        [HttpGet("{identifier:guid}/departments")]
+        [ProducesResponseType(typeof(IReadOnlyList<DepartmentDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<IReadOnlyList<DepartmentDto>>> GetDepartments(Guid identifier, CancellationToken ct = default)
+        {
+            try
+            {
+                var departments = await _organizationService.GetDepartmentsByOrganizationAsync(identifier, ct);
+
+                return Ok(departments);
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Add a department to an organization
+        /// </summary>
+        /// <param name="organizationIdentifier">The unique identifier of the organization</param>
+        /// <param name="request">Department details (name)</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>Location header with the new charging station's identifier</returns>
+        [HttpPost("{organizationIdentifier:guid}/departments")]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> CreateDepartment(
+            Guid organizationIdentifier,
+            [FromBody] CreateDepartmentRequest request,
+            CancellationToken ct = default)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            try
+            {
+                var identifier = await _organizationService.AddDepartmentAsync(organizationIdentifier, request, ct);
+
+                return Created(
+                    Url.Action("GetDepartment", "Departments", new { identifier }),
+                    null
+                );
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+
+        /// <summary>
+        /// Update an organization's name
+        /// </summary>
+        /// <param name="identifier">The unique identifier of the organization</param>
+        /// <param name="request">Update details (name)</param>
+        /// <param name="ct">Cancellation token</param>
+        /// <returns>No content on success</returns>
+        [HttpPut("{organizationIdentifier:guid}/departments/{departmentIdentifier:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> UpdateDepartment(
+            Guid organizationIdentifier,
+            Guid departmentIdentifier,
+            [FromBody] UpdateDepartmentRequest request,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                await _organizationService.UpdateDepartmentAsync(organizationIdentifier, departmentIdentifier, request, ct);
+                return NoContent();
+            }
+            catch (EntityNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An unexpected error occurred");
+            }
+        }
+
+        [HttpDelete("{organizationIdentifier:guid}/departments/{departmentIdentifier:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> DeleteChargingStation(
+            Guid organizationIdentifier,
+            Guid departmentIdentifier,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                await _organizationService.RemoveDepartmentAsync(organizationIdentifier, departmentIdentifier, ct);
                 return NoContent();
             }
             catch (EntityNotFoundException ex)
