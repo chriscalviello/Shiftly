@@ -5,31 +5,15 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import { NavLink } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
 
 const navigationItems = [
-  {
-    label: "Overview",
-    icon: LayoutDashboard,
-    href: "/",
-    active: true,
-  },
-  {
-    label: "Schedule",
-    icon: CalendarDays,
-    href: "/schedule",
-  },
-  {
-    label: "Team",
-    icon: Users,
-    href: "/team",
-  },
-  {
-    label: "Departments",
-    icon: Building2,
-    href: "/departments",
-  },
+  { label: "Overview", icon: LayoutDashboard, href: "/" },
+  { label: "Schedule", icon: CalendarDays, href: "/schedule" },
+  { label: "Team", icon: Users, href: "/team" },
+  { label: "Departments", icon: Building2, href: "/departments" },
 ];
 
 export function AppSidebar() {
@@ -39,7 +23,6 @@ export function AppSidebar() {
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">
           S
         </div>
-
         <span className="text-xl font-semibold tracking-tight">Shiftly</span>
       </div>
 
@@ -52,32 +35,41 @@ export function AppSidebar() {
           const Icon = item.icon;
 
           return (
-            <a
+            <NavLink
               key={item.label}
-              href={item.href}
-              aria-current={item.active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                item.active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
+              to={item.href}
+              end={item.href === "/"}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )
+              }
             >
               <Icon className="size-5" />
               {item.label}
-            </a>
+            </NavLink>
           );
         })}
       </nav>
 
       <div className="border-t p-3">
-        <a
-          href="/settings"
-          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+              isActive
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )
+          }
         >
           <Settings className="size-5" />
           Settings
-        </a>
+        </NavLink>
       </div>
     </aside>
   );
