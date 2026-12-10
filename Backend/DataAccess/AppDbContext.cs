@@ -1,11 +1,12 @@
-﻿using Domain.Entities;
+﻿
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess
 {
-	public class AppDbContext : DbContext
+    public class AppDbContext : DbContext
     {
-		public DbSet<Organization> Organizations => Set<Organization>();
+        public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Employee> Employees => Set<Employee>();
 
@@ -43,10 +44,10 @@ namespace DataAccess
             {
                 entity.HasKey(d => d.Id);
 
-                entity.Property(o => o.Identifier)
+                entity.Property(d => d.Identifier)
                     .IsRequired();
 
-                entity.HasIndex(o => o.Identifier)
+                entity.HasIndex(d => d.Identifier)
                     .IsUnique();
 
                 entity.Property(d => d.Name)
@@ -96,4 +97,3 @@ namespace DataAccess
         }
     }
 }
-
