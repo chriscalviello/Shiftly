@@ -67,7 +67,7 @@ namespace Application.Services
                 .FirstOrDefault(c => c.Identifier == employeeIdentifier)
                 ?? throw new EntityNotFoundException($"Employee with identifier #{departmentIdentifier} not found within the department.");
 
-            department.UpdateEmployee(department.Id, request.FirstName, request.LastName);
+            department.UpdateEmployee(employee.Id, request.FirstName, request.LastName);
 
             await _unitOfWork.SaveChangesAsync(ct);
         }
