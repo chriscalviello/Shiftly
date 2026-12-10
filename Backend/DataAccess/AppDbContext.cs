@@ -60,7 +60,12 @@ namespace DataAccess
                 entity.HasIndex(d => new { d.OrganizationId, d.Name })
                     .IsUnique();
 
-                entity.Navigation(d => d.Employees)
+                entity.HasMany(d => d.Employees)
+                    .WithOne(e => e.Department)
+                    .HasForeignKey("DepartmentId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Navigation(o => o.Employees)
                     .HasField("_employees")
                     .UsePropertyAccessMode(PropertyAccessMode.Field);
             });
@@ -88,11 +93,6 @@ namespace DataAccess
 
                 entity.Property(e => e.DepartmentId)
                     .IsRequired();
-
-                entity.HasOne(e => e.Department)
-                    .WithMany(d => d.Employees)
-                    .HasForeignKey(e => e.DepartmentId)
-                    .OnDelete(DeleteBehavior.Restrict);
             });
         }
     }

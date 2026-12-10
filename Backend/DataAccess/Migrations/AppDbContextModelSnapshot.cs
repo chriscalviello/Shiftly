@@ -54,9 +54,6 @@ namespace DataAccess.Migrations
                     b.Property<int>("DepartmentId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("EmploymentContractId")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -74,38 +71,10 @@ namespace DataAccess.Migrations
 
                     b.HasIndex("DepartmentId");
 
-                    b.HasIndex("EmploymentContractId");
-
                     b.HasIndex("Identifier")
                         .IsUnique();
 
                     b.ToTable("Employees");
-                });
-
-            modelBuilder.Entity("Domain.Entities.EmploymentContract", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("ContractedHoursPerWeek")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("EmploymentType")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateOnly?>("EndDate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("HourlyRate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateOnly>("StartDate")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("EmploymentContract");
                 });
 
             modelBuilder.Entity("Domain.Entities.Organization", b =>
@@ -146,18 +115,10 @@ namespace DataAccess.Migrations
                     b.HasOne("Domain.Entities.Department", "Department")
                         .WithMany("Employees")
                         .HasForeignKey("DepartmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Domain.Entities.EmploymentContract", "EmploymentContract")
-                        .WithMany()
-                        .HasForeignKey("EmploymentContractId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Department");
-
-                    b.Navigation("EmploymentContract");
                 });
 
             modelBuilder.Entity("Domain.Entities.Department", b =>
