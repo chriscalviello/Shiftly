@@ -95,7 +95,7 @@ namespace API.Controllers
         /// <param name="request">Update details (name)</param>
         /// <param name="ct">Cancellation token</param>
         /// <returns>No content on success</returns>
-        [HttpPut("{departmentIdentifier:guid}/departments/{employeeIdentifier:guid}")]
+        [HttpPut("{departmentIdentifier:guid}/employees/{employeeIdentifier:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -125,7 +125,7 @@ namespace API.Controllers
             }
         }
 
-        [HttpDelete("{departmentIdentifier:guid}/departments/{employeeIdentifier:guid}")]
+        [HttpDelete("{departmentIdentifier:guid}/employees/{employeeIdentifier:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]

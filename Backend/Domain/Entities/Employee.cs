@@ -13,8 +13,6 @@ namespace Domain.Entities
         public int DepartmentId { get; private set; }
         public Department Department { get; private set; } = null!;
 
-        public EmploymentContract EmploymentContract { get; set; } = null!;
-
         private Employee() { }
 
         public Employee(Department department, string firstName, string lastName)

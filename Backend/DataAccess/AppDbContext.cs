@@ -1,11 +1,12 @@
-﻿using Domain.Entities;
+﻿
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess
 {
-	public class AppDbContext : DbContext
+    public class AppDbContext : DbContext
     {
-		public DbSet<Organization> Organizations => Set<Organization>();
+        public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Employee> Employees => Set<Employee>();
 
@@ -43,10 +44,10 @@ namespace DataAccess
             {
                 entity.HasKey(d => d.Id);
 
-                entity.Property(o => o.Identifier)
+                entity.Property(d => d.Identifier)
                     .IsRequired();
 
-                entity.HasIndex(o => o.Identifier)
+                entity.HasIndex(d => d.Identifier)
                     .IsUnique();
 
                 entity.Property(d => d.Name)
@@ -59,7 +60,12 @@ namespace DataAccess
                 entity.HasIndex(d => new { d.OrganizationId, d.Name })
                     .IsUnique();
 
-                entity.Navigation(d => d.Employees)
+                entity.HasMany(d => d.Employees)
+                    .WithOne(e => e.Department)
+                    .HasForeignKey("DepartmentId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Navigation(o => o.Employees)
                     .HasField("_employees")
                     .UsePropertyAccessMode(PropertyAccessMode.Field);
             });
@@ -87,13 +93,7 @@ namespace DataAccess
 
                 entity.Property(e => e.DepartmentId)
                     .IsRequired();
-
-                entity.HasOne(e => e.Department)
-                    .WithMany(d => d.Employees)
-                    .HasForeignKey(e => e.DepartmentId)
-                    .OnDelete(DeleteBehavior.Restrict);
             });
         }
     }
 }
-

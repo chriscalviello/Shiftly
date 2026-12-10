@@ -35,7 +35,7 @@ namespace Application.Services
 
         public async Task<IReadOnlyList<EmployeeDto>> GetEmployeesByDepartmentAsync(Guid departmentIdentifier, CancellationToken ct)
         {
-            var department = await _departmentRepository.GetEntityAsync(departmentIdentifier, cancellationToken: ct)
+            var department = await _departmentRepository.GetEntityAsync(departmentIdentifier, includeEmployees: true, cancellationToken: ct)
                 ?? throw new EntityNotFoundException($"Department with identifier {departmentIdentifier} not found.");
 
             return department.Employees.Select(cs => new EmployeeDto(
@@ -50,7 +50,7 @@ namespace Application.Services
             var department = await _departmentRepository.GetEntityAsync(departmentIdentifier, includeEmployees: true, cancellationToken: ct)
                 ?? throw new EntityNotFoundException($"Department with identifier {departmentIdentifier} not found.");
 
-            var employee = await _employeeRepository.GetEntityAsync(employeeIdentifier, cancellationToken: ct)
+            var employee = department.Employees.FirstOrDefault(e => e.Identifier == employeeIdentifier)
                 ?? throw new EntityNotFoundException($"Employee with identifier {employeeIdentifier} not found.");
 
             department.RemoveEmployee(employee.Id);
@@ -67,7 +67,7 @@ namespace Application.Services
                 .FirstOrDefault(c => c.Identifier == employeeIdentifier)
                 ?? throw new EntityNotFoundException($"Employee with identifier #{departmentIdentifier} not found within the department.");
 
-            department.UpdateEmployee(department.Id, request.FirstName, request.LastName);
+            department.UpdateEmployee(employee.Id, request.FirstName, request.LastName);
 
             await _unitOfWork.SaveChangesAsync(ct);
         }
