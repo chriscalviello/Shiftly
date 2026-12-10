@@ -1,10 +1,10 @@
 import { AppLayout } from "@/layouts/app-layout";
-import { DashboardPage } from "@/pages/dashboard-page";
+import { OrganizationsPage } from "@/pages/organizations-page";
 
 function App() {
   return (
     <AppLayout>
-      <DashboardPage />
+      <OrganizationsPage />
     </AppLayout>
   );
 }
