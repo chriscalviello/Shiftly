@@ -122,7 +122,7 @@ namespace DataAccess.Migrations
                     b.HasIndex("DepartmentId", "WeekStartDate")
                         .IsUnique();
 
-                    b.ToTable("Schedule");
+                    b.ToTable("Schedules");
                 });
 
             modelBuilder.Entity("Domain.Entities.ScheduleAssignment", b =>
