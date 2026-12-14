@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace DataAccess.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261214142339_AddScheduleAndAssignmentEntities")]
+    [Migration("20261214163438_AddScheduleAndAssignmentEntities")]
     partial class AddScheduleAndAssignmentEntities
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -124,7 +124,7 @@ namespace DataAccess.Migrations
                     b.HasIndex("DepartmentId", "WeekStartDate")
                         .IsUnique();
 
-                    b.ToTable("Schedule");
+                    b.ToTable("Schedules");
                 });
 
             modelBuilder.Entity("Domain.Entities.ScheduleAssignment", b =>
