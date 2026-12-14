@@ -9,7 +9,7 @@ namespace DataAccess
         public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Employee> Employees => Set<Employee>();
-        public DbSet<Schedule> Schedule => Set<Schedule>();
+        public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<ScheduleAssignment> ScheduleAssignments => Set<ScheduleAssignment>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }

@@ -44,6 +44,11 @@ namespace Domain.Entities
 
             _assignments.Add(new ScheduleAssignment(this, employee, date, isWorking));
         }
+
+        public void ClearAssignments()
+        {
+            _assignments.Clear();
+        }
     }
 }
 

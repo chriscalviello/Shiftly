@@ -1,0 +1,47 @@
+﻿using Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace DataAccess.Repositories;
+
+public class ScheduleRepository : IScheduleRepository
+{
+    private readonly AppDbContext _context;
+
+    public ScheduleRepository(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<Schedule?> GetByDepartmentAndWeekAsync(
+        Guid departmentIdentifier,
+        DateOnly weekStartDate,
+        CancellationToken ct = default)
+    {
+        return await _context.Schedules
+            .Include(s => s.Department)
+            .Include(s => s.Assignments)
+                .ThenInclude(a => a.Employee)
+            .FirstOrDefaultAsync(
+                s => s.Department.Identifier == departmentIdentifier
+                     && s.WeekStartDate == weekStartDate,
+                ct);
+    }
+
+    public async Task<Schedule?> GetByIdentifierAsync(
+        Guid identifier,
+        CancellationToken ct = default)
+    {
+        return await _context.Schedules
+            .Include(s => s.Department)
+            .Include(s => s.Assignments)
+                .ThenInclude(a => a.Employee)
+            .FirstOrDefaultAsync(
+                s => s.Identifier == identifier,
+                ct);
+    }
+
+    public void Add(Schedule schedule)
+    {
+        _context.Schedules.Add(schedule);
+    }
+}
