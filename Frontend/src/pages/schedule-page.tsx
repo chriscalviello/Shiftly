@@ -83,6 +83,7 @@ export function SchedulePage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [hasLoadedEmployees, setHasLoadedEmployees] = useState(false);
+  const [hasSavedSchedule, setHasSavedSchedule] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +175,8 @@ export function SchedulePage() {
       setEmployees([]);
       setDaysOffByEmployee({});
       setHasLoadedEmployees(false);
+      setHasSavedSchedule(false);
+      setIsDirty(false);
       return;
     }
 
@@ -246,7 +249,8 @@ export function SchedulePage() {
         if (!result) {
           // No saved schedule: initialize the default roster.
           setDaysOffByEmployee(createDefaultAssignments(employees));
-          setIsDirty(true);
+          setHasSavedSchedule(false);
+          setIsDirty(false);
           return;
         }
 
@@ -270,6 +274,7 @@ export function SchedulePage() {
         });
 
         setDaysOffByEmployee(loadedAssignments);
+        setHasSavedSchedule(true);
         setIsDirty(false);
       } catch {
         if (isActive) {
@@ -324,6 +329,7 @@ export function SchedulePage() {
     setEmployees([]);
     setDaysOffByEmployee({});
     setHasLoadedEmployees(false);
+    setHasSavedSchedule(false);
     setIsDirty(false);
     setError(null);
     setSaveMessage(null);
@@ -334,6 +340,7 @@ export function SchedulePage() {
     setEmployees([]);
     setDaysOffByEmployee({});
     setHasLoadedEmployees(false);
+    setHasSavedSchedule(false);
     setIsDirty(false);
     setError(null);
     setSaveMessage(null);
@@ -419,6 +426,7 @@ export function SchedulePage() {
         { assignments },
       );
 
+      setHasSavedSchedule(true);
       setIsDirty(false);
       setSaveMessage("Schedule saved successfully.");
     } catch {
@@ -497,9 +505,32 @@ export function SchedulePage() {
         <div className="flex flex-col gap-4 border-b p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-semibold">Weekly roster</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-semibold">Weekly roster</h2>
+
+                {!isLoading && employees.length > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
+                      isDirty
+                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                        : hasSavedSchedule
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-amber-200 bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {isDirty
+                      ? "Unsaved changes"
+                      : hasSavedSchedule
+                        ? "Saved"
+                        : "Draft · Not saved"}
+                  </span>
+                )}
+              </div>
+
               <p className="mt-1 text-sm text-muted-foreground">
-                Click a day to switch between working and day off.
+                {hasSavedSchedule
+                  ? "Click a day to switch between working and day off."
+                  : "We've generated a suggested roster. Review and adjust it before saving."}
               </p>
             </div>
 
@@ -587,12 +618,6 @@ export function SchedulePage() {
               </select>
             </div>
           </div>
-
-          {isDirty && (
-            <p className="text-xs font-medium text-amber-600">
-              You have unsaved changes.
-            </p>
-          )}
 
           {saveMessage && (
             <p className="flex items-center gap-1.5 text-xs font-medium text-green-600">
