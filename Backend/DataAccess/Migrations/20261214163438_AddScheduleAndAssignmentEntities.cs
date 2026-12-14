@@ -10,7 +10,7 @@ namespace DataAccess.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "Schedule",
+                name: "Schedules",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
@@ -21,9 +21,9 @@ namespace DataAccess.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Schedule", x => x.Id);
+                    table.PrimaryKey("PK_Schedules", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Schedule_Departments_DepartmentId",
+                        name: "FK_Schedules_Departments_DepartmentId",
                         column: x => x.DepartmentId,
                         principalTable: "Departments",
                         principalColumn: "Id",
@@ -52,24 +52,12 @@ namespace DataAccess.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_ScheduleAssignments_Schedule_ScheduleId",
+                        name: "FK_ScheduleAssignments_Schedules_ScheduleId",
                         column: x => x.ScheduleId,
-                        principalTable: "Schedule",
+                        principalTable: "Schedules",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Schedule_DepartmentId_WeekStartDate",
-                table: "Schedule",
-                columns: new[] { "DepartmentId", "WeekStartDate" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Schedule_Identifier",
-                table: "Schedule",
-                column: "Identifier",
-                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ScheduleAssignments_EmployeeId",
@@ -87,6 +75,18 @@ namespace DataAccess.Migrations
                 table: "ScheduleAssignments",
                 columns: new[] { "ScheduleId", "EmployeeId", "Date" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Schedules_DepartmentId_WeekStartDate",
+                table: "Schedules",
+                columns: new[] { "DepartmentId", "WeekStartDate" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Schedules_Identifier",
+                table: "Schedules",
+                column: "Identifier",
+                unique: true);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
@@ -95,7 +95,7 @@ namespace DataAccess.Migrations
                 name: "ScheduleAssignments");
 
             migrationBuilder.DropTable(
-                name: "Schedule");
+                name: "Schedules");
         }
     }
 }
