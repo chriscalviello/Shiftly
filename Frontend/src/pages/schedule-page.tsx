@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
 import { employeeService } from "@/services/employee-service";
+import { scheduleService } from "@/services/schedule-service";
 
 import type { Organization } from "@/types/organization";
 import type { Department } from "@/types/department";
@@ -38,6 +39,27 @@ function formatDate(date: Date): string {
   });
 }
 
+function formatApiDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function createDefaultAssignments(employees: Employee[]) {
+  const assignments: Record<string, number[]> = {};
+
+  employees.forEach((employee, index) => {
+    const firstDayOff = index % 7;
+    const secondDayOff = (index + 1) % 7;
+
+    assignments[employee.identifier] = [firstDayOff, secondDayOff].sort();
+  });
+
+  return assignments;
+}
+
 export function SchedulePage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -57,8 +79,15 @@ export function SchedulePage() {
   const [isLoadingOrganizations, setIsLoadingOrganizations] = useState(true);
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(false);
   const [isLoadingEmployees, setIsLoadingEmployees] = useState(false);
+  const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [hasLoadedEmployees, setHasLoadedEmployees] = useState(false);
+  const [hasSavedSchedule, setHasSavedSchedule] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   // Load organizations.
   useEffect(() => {
@@ -101,6 +130,7 @@ export function SchedulePage() {
     if (!selectedOrganizationIdentifier) {
       setDepartments([]);
       setSelectedDepartmentIdentifier("");
+      setHasLoadedEmployees(false);
       return;
     }
 
@@ -144,6 +174,9 @@ export function SchedulePage() {
     if (!selectedDepartmentIdentifier) {
       setEmployees([]);
       setDaysOffByEmployee({});
+      setHasLoadedEmployees(false);
+      setHasSavedSchedule(false);
+      setIsDirty(false);
       return;
     }
 
@@ -152,6 +185,7 @@ export function SchedulePage() {
     async function loadEmployees() {
       try {
         setIsLoadingEmployees(true);
+        setHasLoadedEmployees(false);
         setError(null);
 
         const result = await employeeService.getAll(
@@ -161,22 +195,6 @@ export function SchedulePage() {
         if (!isActive) return;
 
         setEmployees(result);
-
-        // Temporary example assignments: five working days and two days off.
-        // These assignments are not persisted to the backend.
-        const initialAssignments: Record<string, number[]> = {};
-
-        result.forEach((employee, index) => {
-          const firstDayOff = index % 7;
-          const secondDayOff = (index + 1) % 7;
-
-          initialAssignments[employee.identifier] = [
-            firstDayOff,
-            secondDayOff,
-          ].sort();
-        });
-
-        setDaysOffByEmployee(initialAssignments);
       } catch {
         if (isActive) {
           setEmployees([]);
@@ -186,6 +204,7 @@ export function SchedulePage() {
       } finally {
         if (isActive) {
           setIsLoadingEmployees(false);
+          setHasLoadedEmployees(true);
         }
       }
     }
@@ -206,6 +225,81 @@ export function SchedulePage() {
     });
   }, [weekStart]);
 
+  // Load the saved schedule after employees have been loaded.
+  useEffect(() => {
+    if (!selectedDepartmentIdentifier || !hasLoadedEmployees) {
+      return;
+    }
+
+    let isActive = true;
+
+    async function loadSchedule() {
+      try {
+        setIsLoadingSchedule(true);
+        setError(null);
+        setSaveMessage(null);
+
+        const result = await scheduleService.getByWeek(
+          selectedDepartmentIdentifier,
+          formatApiDate(weekStart),
+        );
+
+        if (!isActive) return;
+
+        if (!result) {
+          // No saved schedule: initialize the default roster.
+          setDaysOffByEmployee(createDefaultAssignments(employees));
+          setHasSavedSchedule(false);
+          setIsDirty(false);
+          return;
+        }
+
+        // Convert saved daily assignments into the UI's days-off structure.
+        const loadedAssignments: Record<string, number[]> = {};
+
+        employees.forEach((employee) => {
+          loadedAssignments[employee.identifier] = [];
+        });
+
+        result.assignments.forEach((assignment) => {
+          const dayIndex = days.findIndex(
+            (day) => formatApiDate(day.date) === assignment.date.slice(0, 10),
+          );
+
+          if (dayIndex === -1) return;
+
+          if (!assignment.isWorking) {
+            loadedAssignments[assignment.employeeIdentifier]?.push(dayIndex);
+          }
+        });
+
+        setDaysOffByEmployee(loadedAssignments);
+        setHasSavedSchedule(true);
+        setIsDirty(false);
+      } catch {
+        if (isActive) {
+          setError("Unable to load the schedule.");
+        }
+      } finally {
+        if (isActive) {
+          setIsLoadingSchedule(false);
+        }
+      }
+    }
+
+    loadSchedule();
+
+    return () => {
+      isActive = false;
+    };
+  }, [
+    selectedDepartmentIdentifier,
+    hasLoadedEmployees,
+    employees,
+    weekStart,
+    days,
+  ]);
+
   const staffingCounts = useMemo(() => {
     return days.map(
       (_, dayIndex) =>
@@ -224,6 +318,8 @@ export function SchedulePage() {
       next.setDate(next.getDate() + offset * 7);
       return next;
     });
+
+    setSaveMessage(null);
   }
 
   function handleOrganizationChange(identifier: string) {
@@ -232,14 +328,22 @@ export function SchedulePage() {
     setDepartments([]);
     setEmployees([]);
     setDaysOffByEmployee({});
+    setHasLoadedEmployees(false);
+    setHasSavedSchedule(false);
+    setIsDirty(false);
     setError(null);
+    setSaveMessage(null);
   }
 
   function handleDepartmentChange(identifier: string) {
     setSelectedDepartmentIdentifier(identifier);
     setEmployees([]);
     setDaysOffByEmployee({});
+    setHasLoadedEmployees(false);
+    setHasSavedSchedule(false);
+    setIsDirty(false);
     setError(null);
+    setSaveMessage(null);
   }
 
   function toggleWorkingDay(employeeIdentifier: string, dayIndex: number) {
@@ -254,6 +358,9 @@ export function SchedulePage() {
           : [...currentDaysOff, dayIndex].sort(),
       };
     });
+
+    setIsDirty(true);
+    setSaveMessage(null);
   }
 
   function getWeeklyHours(employeeIdentifier: string): number {
@@ -282,8 +389,58 @@ export function SchedulePage() {
     };
   }
 
+  async function handleSaveSchedule() {
+    if (!selectedDepartmentIdentifier || employees.length === 0) {
+      return;
+    }
+
+    // The current MVP requires five working days per employee.
+    const hasInvalidWorkingDays = employees.some((employee) => {
+      const daysOff = daysOffByEmployee[employee.identifier] ?? [5, 6];
+      return daysOff.length !== 2;
+    });
+
+    if (hasInvalidWorkingDays) {
+      setError("Each employee must have exactly five working days per week.");
+      return;
+    }
+
+    const assignments = employees.flatMap((employee) => {
+      const daysOff = daysOffByEmployee[employee.identifier] ?? [5, 6];
+
+      return days.map((day, dayIndex) => ({
+        employeeIdentifier: employee.identifier,
+        date: formatApiDate(day.date),
+        isWorking: !daysOff.includes(dayIndex),
+      }));
+    });
+
+    try {
+      setIsSaving(true);
+      setError(null);
+      setSaveMessage(null);
+
+      await scheduleService.save(
+        selectedDepartmentIdentifier,
+        formatApiDate(weekStart),
+        { assignments },
+      );
+
+      setHasSavedSchedule(true);
+      setIsDirty(false);
+      setSaveMessage("Schedule saved successfully.");
+    } catch {
+      setError("Unable to save the schedule. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   const isLoading =
-    isLoadingOrganizations || isLoadingDepartments || isLoadingEmployees;
+    isLoadingOrganizations ||
+    isLoadingDepartments ||
+    isLoadingEmployees ||
+    isLoadingSchedule;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
@@ -295,27 +452,51 @@ export function SchedulePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => changeWeek(-1)}
-            aria-label="Previous week"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => changeWeek(-1)}
+              aria-label="Previous week"
+              disabled={isSaving}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
 
-          <span className="min-w-[180px] text-center text-sm font-medium">
-            {weekRange}
-          </span>
+            <span className="min-w-[180px] text-center text-sm font-medium">
+              {weekRange}
+            </span>
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => changeWeek(1)}
+              aria-label="Next week"
+              disabled={isSaving}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
 
           <Button
-            variant="outline"
-            size="icon"
-            onClick={() => changeWeek(1)}
-            aria-label="Next week"
+            onClick={handleSaveSchedule}
+            disabled={
+              isLoading ||
+              isSaving ||
+              !selectedDepartmentIdentifier ||
+              employees.length === 0 ||
+              !isDirty
+            }
           >
-            <ChevronRight className="h-4 w-4" />
+            {isSaving ? (
+              "Saving..."
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                Save schedule
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -324,9 +505,32 @@ export function SchedulePage() {
         <div className="flex flex-col gap-4 border-b p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-semibold">Weekly roster</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-semibold">Weekly roster</h2>
+
+                {!isLoading && employees.length > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
+                      isDirty
+                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                        : hasSavedSchedule
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-amber-200 bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {isDirty
+                      ? "Unsaved changes"
+                      : hasSavedSchedule
+                        ? "Saved"
+                        : "Draft · Not saved"}
+                  </span>
+                )}
+              </div>
+
               <p className="mt-1 text-sm text-muted-foreground">
-                Click a day to switch between working and day off.
+                {hasSavedSchedule
+                  ? "Click a day to switch between working and day off."
+                  : "We've generated a suggested roster. Review and adjust it before saving."}
               </p>
             </div>
 
@@ -357,7 +561,7 @@ export function SchedulePage() {
                 onChange={(event) =>
                   handleOrganizationChange(event.target.value)
                 }
-                disabled={isLoadingOrganizations}
+                disabled={isLoadingOrganizations || isSaving}
                 className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
               >
                 <option value="">
@@ -392,7 +596,8 @@ export function SchedulePage() {
                 disabled={
                   !selectedOrganizationIdentifier ||
                   isLoadingDepartments ||
-                  departments.length === 0
+                  departments.length === 0 ||
+                  isSaving
                 }
                 className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -413,6 +618,13 @@ export function SchedulePage() {
               </select>
             </div>
           </div>
+
+          {saveMessage && (
+            <p className="flex items-center gap-1.5 text-xs font-medium text-green-600">
+              <Check className="h-3.5 w-3.5" />
+              {saveMessage}
+            </p>
+          )}
         </div>
 
         {error && (
@@ -511,6 +723,7 @@ export function SchedulePage() {
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={isSaving}
                               className={
                                 isDayOff
                                   ? "w-full bg-muted text-muted-foreground hover:bg-muted/70"
@@ -539,7 +752,7 @@ export function SchedulePage() {
 
         <div className="border-t px-4 py-3 text-xs text-muted-foreground">
           Staffing figures show scheduled employees compared with the daily
-          target. Schedule assignments are temporary and are not saved yet.
+          target. Each employee is scheduled for five working days per week.
         </div>
       </div>
     </div>

@@ -4,6 +4,13 @@ interface RequestOptions extends RequestInit {
   // We can extend this later if needed.
 }
 
+export class ApiError extends Error {
+  constructor(public status: number) {
+    super(`API request failed: ${status}`);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
@@ -16,10 +23,8 @@ export async function apiRequest<T>(
     },
   });
 
-  console.log("is response ok", response.ok);
-
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    throw new ApiError(response.status);
   }
 
   if (response.status === 201 || response.status === 204) {
