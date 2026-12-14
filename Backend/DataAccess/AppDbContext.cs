@@ -9,6 +9,8 @@ namespace DataAccess
         public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<Employee> Employees => Set<Employee>();
+        public DbSet<Schedule> Schedules => Set<Schedule>();
+        public DbSet<ScheduleAssignment> ScheduleAssignments => Set<ScheduleAssignment>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -93,6 +95,51 @@ namespace DataAccess
 
                 entity.Property(e => e.DepartmentId)
                     .IsRequired();
+            });
+
+            modelBuilder.Entity<Schedule>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+
+                entity.HasIndex(s => s.Identifier)
+                    .IsUnique();
+
+                entity.Property(s => s.Identifier)
+                    .IsRequired();
+
+                entity.HasOne(s => s.Department)
+                    .WithMany()
+                    .HasForeignKey(s => s.DepartmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // One schedule per department per week.
+                entity.HasIndex(s => new { s.DepartmentId, s.WeekStartDate })
+                    .IsUnique();
+            });
+
+            modelBuilder.Entity<ScheduleAssignment>(entity =>
+            {
+                entity.HasKey(a => a.Id);
+
+                entity.HasIndex(a => a.Identifier)
+                    .IsUnique();
+
+                entity.Property(a => a.Identifier)
+                    .IsRequired();
+
+                entity.HasOne(a => a.Schedule)
+                    .WithMany(s => s.Assignments)
+                    .HasForeignKey(a => a.ScheduleId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(a => a.Employee)
+                    .WithMany()
+                    .HasForeignKey(a => a.EmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // An employee can have only one assignment per date in a schedule.
+                entity.HasIndex(a => new { a.ScheduleId, a.EmployeeId, a.Date })
+                    .IsUnique();
             });
         }
     }
