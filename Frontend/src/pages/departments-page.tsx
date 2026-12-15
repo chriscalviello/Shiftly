@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Clock3, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +33,7 @@ import {
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
 import type { Organization } from "@/types/organization";
-import type { Department } from "@/types/department";
+import type { Department, DepartmentShift } from "@/types/department";
 
 export function DepartmentsPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -45,7 +45,7 @@ export function DepartmentsPage() {
 
   const [error, setError] = useState<string | null>(null);
 
-  // Create and edit state
+  // Department create and edit state
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(
     null,
@@ -54,11 +54,32 @@ export function DepartmentsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Delete state
+  // Department delete state
   const [deletingDepartment, setDeletingDepartment] =
     useState<Department | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Shift management state
+  const [managingShiftsDepartment, setManagingShiftsDepartment] =
+    useState<Department | null>(null);
+  const [shifts, setShifts] = useState<DepartmentShift[]>([]);
+  const [isLoadingShifts, setIsLoadingShifts] = useState(false);
+  const [shiftError, setShiftError] = useState<string | null>(null);
+
+  const [editingShift, setEditingShift] = useState<DepartmentShift | null>(
+    null,
+  );
+  const [shiftStartTime, setShiftStartTime] = useState("");
+  const [shiftEndTime, setShiftEndTime] = useState("");
+  const [isSavingShift, setIsSavingShift] = useState(false);
+  const [shiftFormError, setShiftFormError] = useState<string | null>(null);
+
+  const [deletingShift, setDeletingShift] = useState<DepartmentShift | null>(
+    null,
+  );
+  const [isDeletingShift, setIsDeletingShift] = useState(false);
+  const [deleteShiftError, setDeleteShiftError] = useState<string | null>(null);
 
   // Load all organizations for the selector
   useEffect(() => {
@@ -211,6 +232,141 @@ export function DepartmentsPage() {
     }
   }
 
+  // Shift management
+  async function loadShifts(departmentIdentifier: string) {
+    setIsLoadingShifts(true);
+    setShiftError(null);
+
+    try {
+      const result = await departmentService.getShifts(departmentIdentifier);
+
+      setShifts(
+        [...result].sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      );
+    } catch {
+      setShiftError("Unable to load shifts. Please try again.");
+    } finally {
+      setIsLoadingShifts(false);
+    }
+  }
+
+  function openShiftsDialog(department: Department) {
+    setManagingShiftsDepartment(department);
+    setShifts([]);
+    setEditingShift(null);
+    setShiftStartTime("");
+    setShiftEndTime("");
+    setShiftFormError(null);
+    setShiftError(null);
+    setDeleteShiftError(null);
+
+    loadShifts(department.identifier);
+  }
+
+  function closeShiftsDialog(open: boolean) {
+    if (!open && (isSavingShift || isDeletingShift)) return;
+
+    if (!open) {
+      setManagingShiftsDepartment(null);
+      setShifts([]);
+      setEditingShift(null);
+      setShiftStartTime("");
+      setShiftEndTime("");
+      setShiftFormError(null);
+      setShiftError(null);
+    }
+  }
+
+  function openCreateShiftForm() {
+    setEditingShift(null);
+    setShiftStartTime("");
+    setShiftEndTime("");
+    setShiftFormError(null);
+  }
+
+  function openEditShiftForm(shift: DepartmentShift) {
+    setEditingShift(shift);
+    setShiftStartTime(shift.startTime.slice(0, 5));
+    setShiftEndTime(shift.endTime.slice(0, 5));
+    setShiftFormError(null);
+  }
+
+  function cancelShiftForm() {
+    setEditingShift(null);
+    setShiftStartTime("");
+    setShiftEndTime("");
+    setShiftFormError(null);
+  }
+
+  async function handleSaveShift() {
+    if (!managingShiftsDepartment) return;
+
+    if (!shiftStartTime || !shiftEndTime) {
+      setShiftFormError("Start time and end time are required.");
+      return;
+    }
+
+    if (shiftEndTime <= shiftStartTime) {
+      setShiftFormError("End time must be later than start time.");
+      return;
+    }
+
+    const request = {
+      startTime: `${shiftStartTime}:00`,
+      endTime: `${shiftEndTime}:00`,
+    };
+
+    setIsSavingShift(true);
+    setShiftFormError(null);
+
+    try {
+      if (editingShift) {
+        await departmentService.updateShift(
+          managingShiftsDepartment.identifier,
+          editingShift.identifier,
+          request,
+        );
+      } else {
+        await departmentService.createShift(
+          managingShiftsDepartment.identifier,
+          request,
+        );
+      }
+
+      await loadShifts(managingShiftsDepartment.identifier);
+      cancelShiftForm();
+    } catch {
+      setShiftFormError(
+        editingShift
+          ? "Unable to update shift. Please try again."
+          : "Unable to create shift. Please try again.",
+      );
+    } finally {
+      setIsSavingShift(false);
+    }
+  }
+
+  async function handleDeleteShift() {
+    if (!managingShiftsDepartment || !deletingShift) return;
+
+    setIsDeletingShift(true);
+    setDeleteShiftError(null);
+
+    try {
+      await departmentService.deleteShift(
+        managingShiftsDepartment.identifier,
+        deletingShift.identifier,
+      );
+
+      await loadShifts(managingShiftsDepartment.identifier);
+      setDeletingShift(null);
+    } catch {
+      setDeleteShiftError("Unable to delete shift. Please try again.");
+    } finally {
+      setIsDeletingShift(false);
+    }
+  }
+
   const selectedOrganization = organizations.find(
     (organization) => organization.identifier === selectedOrganizationId,
   );
@@ -300,7 +456,7 @@ export function DepartmentsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Department name</TableHead>
-                <TableHead className="w-24 text-right">Actions</TableHead>
+                <TableHead className="w-32 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
 
@@ -313,6 +469,17 @@ export function DepartmentsPage() {
 
                   <TableCell>
                     <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="cursor-pointer text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                        aria-label={`Manage shifts for ${department.name}`}
+                        title="Manage shifts"
+                        onClick={() => openShiftsDialog(department)}
+                      >
+                        <Clock3 className="size-4" />
+                      </Button>
+
                       <Button
                         variant="ghost"
                         size="icon"
@@ -346,7 +513,7 @@ export function DepartmentsPage() {
         )}
       </div>
 
-      {/* Create / Edit dialog */}
+      {/* Create / Edit department dialog */}
       <Dialog
         open={isDialogOpen}
         onOpenChange={(open) => {
@@ -424,7 +591,7 @@ export function DepartmentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirmation */}
+      {/* Delete department confirmation */}
       <AlertDialog
         open={!!deletingDepartment}
         onOpenChange={(open) => {
@@ -460,6 +627,238 @@ export function DepartmentsPage() {
               disabled={isDeleting}
             >
               {isDeleting ? "Deleting..." : "Delete department"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Department shifts dialog */}
+      <Dialog
+        open={!!managingShiftsDepartment}
+        onOpenChange={closeShiftsDialog}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{managingShiftsDepartment?.name} shifts</DialogTitle>
+            <DialogDescription>
+              Configure the shifts available for this department.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-2">
+            {isLoadingShifts ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                Loading shifts...
+              </p>
+            ) : shiftError ? (
+              <p className="text-sm text-destructive">{shiftError}</p>
+            ) : shifts.length === 0 && !editingShift ? (
+              <div className="rounded-lg border border-dashed p-6 text-center">
+                <p className="font-medium">No shifts configured</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Add the first shift for this department.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y rounded-lg border">
+                {shifts.map((shift) => (
+                  <div
+                    key={shift.identifier}
+                    className="flex items-center justify-between gap-3 p-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium">
+                        {shift.startTime.slice(0, 5)} –{" "}
+                        {shift.endTime.slice(0, 5)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="cursor-pointer text-muted-foreground hover:text-primary"
+                        aria-label="Edit shift"
+                        title="Edit shift"
+                        onClick={() => openEditShiftForm(shift)}
+                        disabled={isSavingShift || isDeletingShift}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        aria-label="Delete shift"
+                        title="Delete shift"
+                        onClick={() => {
+                          setDeletingShift(shift);
+                          setDeleteShiftError(null);
+                        }}
+                        disabled={isSavingShift || isDeletingShift}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!isLoadingShifts && !shiftError && (
+              <div className="space-y-3 rounded-lg border p-4">
+                <div>
+                  <h3 className="text-sm font-medium">
+                    {editingShift ? "Edit shift" : "Add shift"}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Set the start and end time for this shift.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="shift-start-time"
+                      className="text-sm font-medium"
+                    >
+                      Start time
+                    </label>
+                    <Input
+                      id="shift-start-time"
+                      type="time"
+                      value={shiftStartTime}
+                      onChange={(event) => {
+                        setShiftStartTime(event.target.value);
+                        setShiftFormError(null);
+                      }}
+                      disabled={isSavingShift}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="shift-end-time"
+                      className="text-sm font-medium"
+                    >
+                      End time
+                    </label>
+                    <Input
+                      id="shift-end-time"
+                      type="time"
+                      value={shiftEndTime}
+                      onChange={(event) => {
+                        setShiftEndTime(event.target.value);
+                        setShiftFormError(null);
+                      }}
+                      disabled={isSavingShift}
+                    />
+                  </div>
+                </div>
+
+                {shiftFormError && (
+                  <p className="text-sm text-destructive">{shiftFormError}</p>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  {editingShift && (
+                    <Button
+                      variant="outline"
+                      className="cursor-pointer"
+                      onClick={cancelShiftForm}
+                      disabled={isSavingShift}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+
+                  <Button
+                    className="cursor-pointer"
+                    onClick={handleSaveShift}
+                    disabled={isSavingShift}
+                  >
+                    {isSavingShift
+                      ? "Saving..."
+                      : editingShift
+                        ? "Save changes"
+                        : "Add shift"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="cursor-pointer"
+              onClick={() => closeShiftsDialog(false)}
+              disabled={isSavingShift || isDeletingShift}
+            >
+              Close
+            </Button>
+
+            {!editingShift && (
+              <Button
+                variant="secondary"
+                className="cursor-pointer"
+                onClick={openCreateShiftForm}
+                disabled={
+                  isLoadingShifts ||
+                  isSavingShift ||
+                  isDeletingShift ||
+                  !!shiftError
+                }
+              >
+                <Plus className="mr-2 size-4" />
+                New shift
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete shift confirmation */}
+      <AlertDialog
+        open={!!deletingShift}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingShift) {
+            setDeletingShift(null);
+            setDeleteShiftError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete shift?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the shift from{" "}
+              <strong>{deletingShift?.startTime.slice(0, 5)}</strong> to{" "}
+              <strong>{deletingShift?.endTime.slice(0, 5)}</strong>? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {deleteShiftError && (
+            <p className="text-sm text-destructive">{deleteShiftError}</p>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="cursor-pointer"
+              disabled={isDeletingShift}
+            >
+              Cancel
+            </AlertDialogCancel>
+
+            <Button
+              variant="destructive"
+              className="cursor-pointer"
+              onClick={handleDeleteShift}
+              disabled={isDeletingShift}
+            >
+              {isDeletingShift ? "Deleting..." : "Delete shift"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
