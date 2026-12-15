@@ -8,6 +8,7 @@ namespace DataAccess
     {
         public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
+        public DbSet<DepartmentShift> DepartmentShifts => Set<DepartmentShift>();
         public DbSet<Employee> Employees => Set<Employee>();
         public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<ScheduleAssignment> ScheduleAssignments => Set<ScheduleAssignment>();
@@ -70,6 +71,29 @@ namespace DataAccess
                 entity.Navigation(o => o.Employees)
                     .HasField("_employees")
                     .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+                entity.HasMany(d => d.Shifts)
+                    .WithOne(e => e.Department)
+                    .HasForeignKey("DepartmentId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Navigation(o => o.Shifts)
+                    .HasField("_shifts")
+                    .UsePropertyAccessMode(PropertyAccessMode.Field);
+            });
+
+            modelBuilder.Entity<DepartmentShift>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+
+                entity.HasIndex(s => s.Identifier).IsUnique();
+
+                entity.Property(s => s.Identifier).IsRequired();
+
+                entity.HasOne(s => s.Department)
+                    .WithMany(d => d.Shifts)
+                    .HasForeignKey(s => s.DepartmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<Employee>(entity =>
@@ -111,10 +135,6 @@ namespace DataAccess
                     .WithMany()
                     .HasForeignKey(s => s.DepartmentId)
                     .OnDelete(DeleteBehavior.Cascade);
-
-                // One schedule per department per week.
-                entity.HasIndex(s => new { s.DepartmentId, s.WeekStartDate })
-                    .IsUnique();
             });
 
             modelBuilder.Entity<ScheduleAssignment>(entity =>
