@@ -129,7 +129,7 @@ namespace API.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        public async Task<IActionResult> DeleteChargingStation(
+        public async Task<IActionResult> DeleteEmployee(
             Guid departmentIdentifier,
             Guid employeeIdentifier,
             CancellationToken ct = default)
@@ -151,6 +151,62 @@ namespace API.Controllers
             {
                 return StatusCode(500, "An unexpected error occurred");
             }
+        }
+
+        [HttpGet("{departmentIdentifier:guid}/shifts")]
+        public async Task<ActionResult<IReadOnlyList<DepartmentShiftDto>>> GetShifts(
+            Guid departmentIdentifier,
+            CancellationToken ct)
+        {
+            var shifts = await _departmentService.GetShiftsAsync(
+                departmentIdentifier, ct);
+
+            return Ok(shifts);
+        }
+
+        [HttpPost("{departmentIdentifier:guid}/shifts")]
+        public async Task<ActionResult<DepartmentShiftDto>> AddShift(
+            Guid departmentIdentifier,
+            CreateDepartmentShiftRequest request,
+            CancellationToken ct)
+        {
+            var shift = await _departmentService.AddShiftAsync(
+                departmentIdentifier, request, ct);
+
+            return CreatedAtAction(
+                nameof(GetShifts),
+                new { departmentIdentifier },
+                shift);
+        }
+
+        [HttpPut("{departmentIdentifier:guid}/shifts/{shiftIdentifier:guid}")]
+        public async Task<IActionResult> UpdateShift(
+            Guid departmentIdentifier,
+            Guid shiftIdentifier,
+            UpdateDepartmentShiftRequest request,
+            CancellationToken ct)
+        {
+            await _departmentService.UpdateShiftAsync(
+                departmentIdentifier,
+                shiftIdentifier,
+                request,
+                ct);
+
+            return NoContent();
+        }
+
+        [HttpDelete("{departmentIdentifier:guid}/shifts/{shiftIdentifier:guid}")]
+        public async Task<IActionResult> RemoveShift(
+            Guid departmentIdentifier,
+            Guid shiftIdentifier,
+            CancellationToken ct)
+        {
+            await _departmentService.RemoveShiftAsync(
+                departmentIdentifier,
+                shiftIdentifier,
+                ct);
+
+            return NoContent();
         }
     }
 }

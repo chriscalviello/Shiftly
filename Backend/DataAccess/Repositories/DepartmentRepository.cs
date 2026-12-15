@@ -21,7 +21,7 @@ namespace DataAccess.Repositories
 
         public void Delete(Department department) => _context.Departments.Remove(department);
 
-        public async Task<Department?> GetEntityAsync(Guid identifier, bool includeEmployees = false, CancellationToken ct = default)
+        public async Task<Department?> GetEntityAsync(Guid identifier, bool includeEmployees = false, bool includeShifts = false, CancellationToken ct = default)
         {
             var query = _context.Departments.AsTracking();
 
@@ -30,19 +30,13 @@ namespace DataAccess.Repositories
                 query = query.Include(c => c.Employees);
             }
 
+            if (includeShifts)
+            {
+                query = query.Include(c => c.Shifts);
+            }
+
             return await query
                 .FirstOrDefaultAsync(g => g.Identifier == identifier, ct);
-        }
-
-        public async Task<DepartmentProjection?> GetByIdentifierAsync(Guid identifier, CancellationToken ct = default)
-        {
-            return await _context.Departments
-                .AsNoTracking()
-                .Select(cs => new DepartmentProjection(
-                    cs.Identifier,
-                    cs.Name
-                ))
-                .FirstOrDefaultAsync(ct);
         }
 
         public async Task<(IReadOnlyList<DepartmentProjection> Items, int Total)> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)

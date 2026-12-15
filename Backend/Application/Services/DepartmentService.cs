@@ -1,5 +1,6 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
+using Domain.Entities;
 using Domain.Exceptions;
 using Domain.Interfaces;
 
@@ -70,6 +71,89 @@ namespace Application.Services
             department.UpdateEmployee(employee.Id, request.FirstName, request.LastName);
 
             await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        public async Task<IReadOnlyList<DepartmentShiftDto>> GetShiftsAsync(
+    Guid departmentIdentifier,
+    CancellationToken ct = default)
+        {
+            var department = await _departmentRepository
+                .GetEntityAsync(departmentIdentifier, includeShifts: true, cancellationToken: ct);
+
+            if (department is null)
+                throw new InvalidOperationException("Department not found.");
+
+            return department.Shifts
+                .OrderBy(s => s.StartTime)
+                .Select(MapToShiftDto)
+                .ToList();
+        }
+
+        public async Task<DepartmentShiftDto> AddShiftAsync(
+            Guid departmentIdentifier,
+            CreateDepartmentShiftRequest request,
+            CancellationToken ct = default)
+        {
+            var department = await _departmentRepository
+                .GetEntityAsync(departmentIdentifier, includeShifts: true, cancellationToken: ct);
+
+            if (department is null)
+                throw new InvalidOperationException("Department not found.");
+
+            department.AddShift(request.StartTime, request.EndTime);
+
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            var shift = department.Shifts
+                .Single(s =>
+                    s.StartTime == request.StartTime &&
+                    s.EndTime == request.EndTime);
+
+            return MapToShiftDto(shift);
+        }
+
+        public async Task UpdateShiftAsync(
+            Guid departmentIdentifier,
+            Guid shiftIdentifier,
+            UpdateDepartmentShiftRequest request,
+            CancellationToken ct = default)
+        {
+            var department = await _departmentRepository
+                .GetEntityAsync(departmentIdentifier, includeShifts: true, cancellationToken: ct);
+
+            if (department is null)
+                throw new InvalidOperationException("Department not found.");
+
+            department.UpdateShift(
+                shiftIdentifier,
+                request.StartTime,
+                request.EndTime);
+
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        public async Task RemoveShiftAsync(
+            Guid departmentIdentifier,
+            Guid shiftIdentifier,
+            CancellationToken ct = default)
+        {
+            var department = await _departmentRepository
+                .GetEntityAsync(departmentIdentifier, includeShifts: true, cancellationToken: ct);
+
+            if (department is null)
+                throw new InvalidOperationException("Department not found.");
+
+            department.RemoveShift(shiftIdentifier);
+
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        private static DepartmentShiftDto MapToShiftDto(DepartmentShift shift)
+        {
+            return new DepartmentShiftDto(
+                shift.Identifier,
+                shift.StartTime,
+                shift.EndTime);
         }
     }
 }

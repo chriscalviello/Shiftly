@@ -50,7 +50,7 @@ public class ScheduleService : IScheduleService
         var department = await _departmentRepository.GetEntityAsync(
             departmentIdentifier,
             includeEmployees: true,
-            ct);
+            cancellationToken: ct);
 
         if (department == null)
             throw new DomainException("Department not found.");

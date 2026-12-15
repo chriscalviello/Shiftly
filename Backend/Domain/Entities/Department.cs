@@ -11,6 +11,9 @@ namespace Domain.Entities
         public int OrganizationId { get; private set; }
         public Organization Organization { get; private set; } = null!;
 
+        private readonly List<DepartmentShift> _shifts = new();
+        public IReadOnlyCollection<DepartmentShift> Shifts => _shifts.AsReadOnly();
+
         private readonly List<Employee> _employees = new();
         public IReadOnlyCollection<Employee> Employees => _employees.AsReadOnly();
 
@@ -32,6 +35,37 @@ namespace Domain.Entities
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("Name is required.", nameof(name));
             Name = name.Trim();
+        }
+
+        public Guid AddShift(TimeOnly startTime, TimeOnly endTime)
+        {
+            var shift = new DepartmentShift(startTime, endTime, this);
+
+            _shifts.Add(shift);
+
+            return shift.Identifier;
+        }
+
+        public void UpdateShift(Guid shiftIdentifier, TimeOnly startTime, TimeOnly endTime)
+        {
+            var shift = _shifts.FirstOrDefault(
+                s => s.Identifier == shiftIdentifier);
+
+            if (shift is null)
+                throw new InvalidOperationException("Department shift not found.");
+
+            shift.Update(startTime, endTime);
+        }
+
+        public void RemoveShift(Guid shiftIdentifier)
+        {
+            var shift = _shifts.FirstOrDefault(
+                s => s.Identifier == shiftIdentifier);
+
+            if (shift is null)
+                throw new InvalidOperationException("Department shift not found.");
+
+            _shifts.Remove(shift);
         }
 
         public Guid AddEmployee(string firstName, string lastName)
