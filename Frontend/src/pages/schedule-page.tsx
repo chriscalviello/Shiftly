@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useBlocker } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api-client";
 
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
@@ -49,6 +51,12 @@ interface SaveScheduleShiftRequest {
   requiredEmployees: number;
   employeeIdentifiers: string[];
 }
+
+type PendingAction =
+  | { type: "change-week"; offset: number }
+  | { type: "change-organization"; identifier: string }
+  | { type: "change-department"; identifier: string }
+  | null;
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -115,28 +123,19 @@ function getShiftDurationHours(shift: DepartmentShift): number {
   return minutes / 60;
 }
 
-function createDefaultAssignments(
-  employees: Employee[],
-  shifts: DepartmentShift[],
-): Record<string, Record<number, string | null>> {
-  const assignments: Record<string, Record<number, string | null>> = {};
-  const defaultShiftIdentifier = shifts[0]?.identifier ?? null;
+function createEmptyAssignments(employees: Employee[]) {
+  return Object.fromEntries(
+    employees.map((employee) => [
+      employee.identifier,
+      Object.fromEntries(
+        Array.from({ length: 7 }, (_, dayIndex) => [dayIndex, null]),
+      ),
+    ]),
+  ) as Record<string, Record<number, string | null>>;
+}
 
-  employees.forEach((employee, employeeIndex) => {
-    const firstDayOff = employeeIndex % 7;
-    const secondDayOff = (employeeIndex + 1) % 7;
-    const daysOff = new Set([firstDayOff, secondDayOff]);
-
-    assignments[employee.identifier] = {};
-
-    DAY_NAMES.forEach((_, dayIndex) => {
-      assignments[employee.identifier][dayIndex] = daysOff.has(dayIndex)
-        ? null
-        : defaultShiftIdentifier;
-    });
-  });
-
-  return assignments;
+function createDefaultRequirements(employees: Employee[]): number[] {
+  return Array(7).fill(Math.max(0, employees.length - 2));
 }
 
 export function SchedulePage() {
@@ -156,6 +155,17 @@ export function SchedulePage() {
     Record<string, Record<number, string | null>>
   >({});
 
+  const [requiredEmployeesByDay, setRequiredEmployeesByDay] = useState<
+    number[]
+  >(Array(7).fill(0));
+
+  const [editingRequirementDay, setEditingRequirementDay] = useState<
+    number | null
+  >(null);
+  const [requirementDraft, setRequirementDraft] = useState("");
+  const requirementInputRef = useRef<HTMLInputElement>(null);
+  const cancelRequirementEditRef = useRef(false);
+
   const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
 
   const [isLoadingOrganizations, setIsLoadingOrganizations] = useState(true);
@@ -169,14 +179,68 @@ export function SchedulePage() {
   const [hasLoadedShifts, setHasLoadedShifts] = useState(false);
   const [hasSavedSchedule, setHasSavedSchedule] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const isDirtyRef = useRef(isDirty);
+
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+
+  const blocker = useBlocker(isDirty);
 
   const [openOffCell, setOpenOffCell] = useState<{
     employeeIdentifier: string;
     dayIndex: number;
   } | null>(null);
 
+  const shiftPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editingRequirementDay === null) return;
+
+    requirementInputRef.current?.focus();
+    requirementInputRef.current?.select();
+  }, [editingRequirementDay]);
+
+  // Close the shift picker when clicking outside it.
+  useEffect(() => {
+    if (!openOffCell) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      if (
+        shiftPickerRef.current &&
+        !shiftPickerRef.current.contains(event.target as Node)
+      ) {
+        setOpenOffCell(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+    };
+  }, [openOffCell]);
+
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  // Warn users before refreshing or closing the browser tab.
+  useEffect(() => {
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (!isDirtyRef.current) return;
+
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -255,6 +319,7 @@ export function SchedulePage() {
       setEmployees([]);
       setDepartmentShifts([]);
       setAssignmentsByEmployee({});
+      setRequiredEmployeesByDay(Array(7).fill(0));
       setHasLoadedEmployees(false);
       setHasLoadedShifts(false);
       setHasSavedSchedule(false);
@@ -329,6 +394,10 @@ export function SchedulePage() {
         setIsLoadingSchedule(true);
         setError(null);
         setSaveMessage(null);
+        setAssignmentsByEmployee({});
+        setRequiredEmployeesByDay(createDefaultRequirements(employees));
+        setHasSavedSchedule(false);
+        setIsDirty(false);
 
         const result = (await scheduleService.getByWeek(
           selectedDepartmentIdentifier,
@@ -338,9 +407,8 @@ export function SchedulePage() {
         if (!isActive) return;
 
         if (!result) {
-          setAssignmentsByEmployee(
-            createDefaultAssignments(employees, departmentShifts),
-          );
+          setAssignmentsByEmployee(createEmptyAssignments(employees));
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
           setIsDirty(false);
           return;
@@ -358,6 +426,9 @@ export function SchedulePage() {
           });
         });
 
+        const loadedRequirements = createDefaultRequirements(employees);
+        const requirementLoadedForDay = Array(7).fill(false) as boolean[];
+
         result.shifts.forEach((scheduleShift) => {
           const dayIndex = days.findIndex(
             (day) =>
@@ -365,6 +436,12 @@ export function SchedulePage() {
           );
 
           if (dayIndex === -1) return;
+
+          // Use the first saved shift's requirement as the shared daily value.
+          if (!requirementLoadedForDay[dayIndex]) {
+            loadedRequirements[dayIndex] = scheduleShift.requiredEmployees;
+            requirementLoadedForDay[dayIndex] = true;
+          }
 
           scheduleShift.assignments.forEach((assignment) => {
             if (loadedAssignments[assignment.employeeIdentifier]) {
@@ -375,10 +452,24 @@ export function SchedulePage() {
         });
 
         setAssignmentsByEmployee(loadedAssignments);
+        setRequiredEmployeesByDay(loadedRequirements);
         setHasSavedSchedule(true);
         setIsDirty(false);
-      } catch {
-        if (isActive) setError("Unable to load the schedule.");
+      } catch (loadError) {
+        if (!isActive) return;
+
+        if (loadError instanceof ApiError && loadError.status === 404) {
+          setAssignmentsByEmployee(createEmptyAssignments(employees));
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
+          setHasSavedSchedule(false);
+          setIsDirty(false);
+        } else {
+          setAssignmentsByEmployee({});
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
+          setHasSavedSchedule(false);
+          setIsDirty(false);
+          setError("Unable to load the schedule.");
+        }
       } finally {
         if (isActive) setIsLoadingSchedule(false);
       }
@@ -421,7 +512,7 @@ export function SchedulePage() {
   const weekRange = `${formatDate(days[0].date)} – ${formatDate(days[6].date)} ${days[6].date.getFullYear()}`;
   const hasMultipleShifts = departmentShifts.length > 1;
 
-  function changeWeek(offset: number) {
+  function performChangeWeek(offset: number) {
     setWeekStart((current) => {
       const next = new Date(current);
       next.setDate(next.getDate() + offset * 7);
@@ -432,52 +523,88 @@ export function SchedulePage() {
     setOpenOffCell(null);
   }
 
-  function handleOrganizationChange(identifier: string) {
+  function performOrganizationChange(identifier: string) {
     setSelectedOrganizationIdentifier(identifier);
     setSelectedDepartmentIdentifier("");
     setDepartments([]);
     setEmployees([]);
     setDepartmentShifts([]);
     setAssignmentsByEmployee({});
+    setRequiredEmployeesByDay(Array(7).fill(0));
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
     setIsDirty(false);
     setOpenOffCell(null);
+    setEditingRequirementDay(null);
     setError(null);
     setSaveMessage(null);
   }
 
-  function handleDepartmentChange(identifier: string) {
+  function performDepartmentChange(identifier: string) {
     setSelectedDepartmentIdentifier(identifier);
     setEmployees([]);
     setDepartmentShifts([]);
     setAssignmentsByEmployee({});
+    setRequiredEmployeesByDay(Array(7).fill(0));
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
     setIsDirty(false);
     setOpenOffCell(null);
+    setEditingRequirementDay(null);
     setError(null);
     setSaveMessage(null);
   }
 
-  function setEmployeeShift(
-    employeeIdentifier: string,
-    dayIndex: number,
-    shiftIdentifier: string | null,
-  ) {
-    setAssignmentsByEmployee((current) => ({
-      ...current,
-      [employeeIdentifier]: {
-        ...(current[employeeIdentifier] ?? {}),
-        [dayIndex]: shiftIdentifier,
-      },
-    }));
+  function requestAction(action: Exclude<PendingAction, null>) {
+    if (isDirty) {
+      setPendingAction(action);
+      return;
+    }
 
-    setIsDirty(true);
-    setSaveMessage(null);
-    setOpenOffCell(null);
+    executeAction(action);
+  }
+
+  function executeAction(action: Exclude<PendingAction, null>) {
+    switch (action.type) {
+      case "change-week":
+        performChangeWeek(action.offset);
+        break;
+
+      case "change-organization":
+        performOrganizationChange(action.identifier);
+        break;
+
+      case "change-department":
+        performDepartmentChange(action.identifier);
+        break;
+    }
+
+    setPendingAction(null);
+  }
+
+  function handleStayOnPage() {
+    if (pendingAction) {
+      setPendingAction(null);
+    }
+
+    if (blocker.state === "blocked") {
+      blocker.reset();
+    }
+  }
+
+  function handleDiscardChanges() {
+    setIsDirty(false);
+
+    if (pendingAction) {
+      executeAction(pendingAction);
+      return;
+    }
+
+    if (blocker.state === "blocked") {
+      blocker.proceed();
+    }
   }
 
   function handleCellClick(employeeIdentifier: string, dayIndex: number) {
@@ -500,7 +627,70 @@ export function SchedulePage() {
       return;
     }
 
-    setOpenOffCell({ employeeIdentifier, dayIndex });
+    setOpenOffCell((current) =>
+      current?.employeeIdentifier === employeeIdentifier &&
+      current.dayIndex === dayIndex
+        ? null
+        : { employeeIdentifier, dayIndex },
+    );
+  }
+
+  function setEmployeeShift(
+    employeeIdentifier: string,
+    dayIndex: number,
+    shiftIdentifier: string | null,
+  ) {
+    setAssignmentsByEmployee((current) => ({
+      ...current,
+      [employeeIdentifier]: {
+        ...(current[employeeIdentifier] ?? {}),
+        [dayIndex]: shiftIdentifier,
+      },
+    }));
+
+    setIsDirty(true);
+    setSaveMessage(null);
+    setOpenOffCell(null);
+  }
+
+  function setDailyRequirement(dayIndex: number, value: number) {
+    const requiredEmployees = Math.max(0, Math.floor(value));
+
+    if (requiredEmployeesByDay[dayIndex] === requiredEmployees) return;
+
+    setRequiredEmployeesByDay((current) =>
+      current.map((existingValue, index) =>
+        index === dayIndex ? requiredEmployees : existingValue,
+      ),
+    );
+
+    setIsDirty(true);
+    setSaveMessage(null);
+  }
+
+  function startEditingRequirement(dayIndex: number) {
+    setRequirementDraft(String(requiredEmployeesByDay[dayIndex] ?? 0));
+    setEditingRequirementDay(dayIndex);
+  }
+
+  function commitRequirementEdit(dayIndex: number) {
+    const parsedValue = Number(requirementDraft);
+
+    if (
+      requirementDraft.trim() !== "" &&
+      Number.isFinite(parsedValue) &&
+      parsedValue >= 0
+    ) {
+      setDailyRequirement(dayIndex, Math.floor(parsedValue));
+    }
+
+    setEditingRequirementDay(null);
+  }
+
+  function cancelRequirementEdit() {
+    cancelRequirementEditRef.current = true;
+    setEditingRequirementDay(null);
+    requirementInputRef.current?.blur();
   }
 
   function getWeeklyHours(employeeIdentifier: string): number {
@@ -517,16 +707,22 @@ export function SchedulePage() {
     }, 0);
   }
 
-  function getStaffingStatus(count: number, target: number) {
-    if (count < target) {
-      return { label: `${count} / ${target}`, className: "text-amber-600" };
+  function getStaffingStatus(actual: number, required: number) {
+    if (actual < required) {
+      return { className: "text-amber-600" };
     }
 
-    if (count > target) {
-      return { label: `${count} / ${target}`, className: "text-blue-600" };
+    if (actual > required) {
+      return { className: "text-blue-600" };
     }
 
-    return { label: `${count} / ${target}`, className: "text-green-600" };
+    return { className: "text-green-600" };
+  }
+
+  function getHoursStatus(hours: number) {
+    if (hours < 40) return "text-amber-600";
+    if (hours > 40) return "text-blue-600";
+    return "text-green-600";
   }
 
   async function handleSaveSchedule() {
@@ -545,26 +741,6 @@ export function SchedulePage() {
       return;
     }
 
-    const savedShiftByKey = new Map<string, SavedScheduleShift>();
-
-    // Preserve RequiredEmployees values for shift occurrences already saved.
-    // New occurrences default to one required employee.
-    try {
-      const existing = (await scheduleService.getByWeek(
-        selectedDepartmentIdentifier,
-        formatApiDate(weekStart),
-      )) as SavedSchedule | null;
-
-      existing?.shifts.forEach((shift) => {
-        savedShiftByKey.set(
-          `${shift.date.slice(0, 10)}|${shift.departmentShiftIdentifier}`,
-          shift,
-        );
-      });
-    } catch {
-      // A schedule that does not exist yet is expected to return no content/404.
-    }
-
     const shiftsToSave: SaveScheduleShiftRequest[] = [];
 
     days.forEach((day, dayIndex) => {
@@ -577,15 +753,10 @@ export function SchedulePage() {
           )
           .map((employee) => employee.identifier);
 
-        const key = `${formatApiDate(day.date)}|${departmentShift.identifier}`;
-        const existingShift = savedShiftByKey.get(key);
-
-        if (employeeIdentifiers.length === 0 && !existingShift) return;
-
         shiftsToSave.push({
           departmentShiftIdentifier: departmentShift.identifier,
           date: formatApiDate(day.date),
-          requiredEmployees: existingShift?.requiredEmployees ?? 1,
+          requiredEmployees: requiredEmployeesByDay[dayIndex] ?? 0,
           employeeIdentifiers,
         });
       });
@@ -619,397 +790,521 @@ export function SchedulePage() {
     isLoadingShifts ||
     isLoadingSchedule;
 
+  const showUnsavedChangesDialog =
+    pendingAction !== null || blocker.state === "blocked";
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Plan and manage your team's weekly schedule.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => changeWeek(-1)}
-              aria-label="Previous week"
-              disabled={isSaving}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-
-            <span className="min-w-[180px] text-center text-sm font-medium">
-              {weekRange}
-            </span>
-
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => changeWeek(1)}
-              aria-label="Next week"
-              disabled={isSaving}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <Button
-            onClick={handleSaveSchedule}
-            disabled={
-              isLoading ||
-              isSaving ||
-              !selectedDepartmentIdentifier ||
-              employees.length === 0 ||
-              !isDirty
-            }
-          >
-            {isSaving ? (
-              "Saving..."
-            ) : (
-              <>
-                <Save className="mr-2 h-4 w-4" />
-                Save schedule
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">
-        <div className="flex flex-col gap-4 border-b p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold">Weekly roster</h2>
-
-                {!isLoading && employees.length > 0 && (
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
-                      isDirty
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : hasSavedSchedule
-                          ? "border-green-200 bg-green-50 text-green-700"
-                          : "border-amber-200 bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {isDirty
-                      ? "Unsaved changes"
-                      : hasSavedSchedule
-                        ? "Saved"
-                        : "Draft · Not saved"}
-                  </span>
-                )}
-              </div>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                Click a scheduled shift to mark the day off. Click Off to choose
-                a shift.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              {hasMultipleShifts &&
-                departmentShifts.map((shift, index) => {
-                  const color = SHIFT_COLORS[index % SHIFT_COLORS.length];
-
-                  return (
-                    <div
-                      key={shift.identifier}
-                      className="flex items-center gap-1.5"
-                    >
-                      <span
-                        className={`h-2.5 w-2.5 rounded-sm ${color.legend}`}
-                      />
-                      <span>
-                        {formatTime(shift.startTime)}–
-                        {formatTime(shift.endTime)}
-                      </span>
-                    </div>
-                  );
-                })}
-
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-muted" />
-                Day off
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="flex flex-1 flex-col gap-1.5">
-              <label
-                htmlFor="schedule-organization"
-                className="text-xs font-medium text-muted-foreground"
-              >
-                Organization
-              </label>
-
-              <select
-                id="schedule-organization"
-                value={selectedOrganizationIdentifier}
-                onChange={(event) =>
-                  handleOrganizationChange(event.target.value)
-                }
-                disabled={isLoadingOrganizations || isSaving}
-                className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
-              >
-                <option value="">
-                  {isLoadingOrganizations
-                    ? "Loading organizations..."
-                    : "Select organization"}
-                </option>
-
-                {organizations.map((organization) => (
-                  <option
-                    key={organization.identifier}
-                    value={organization.identifier}
-                  >
-                    {organization.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-1 flex-col gap-1.5">
-              <label
-                htmlFor="schedule-department"
-                className="text-xs font-medium text-muted-foreground"
-              >
-                Department
-              </label>
-
-              <select
-                id="schedule-department"
-                value={selectedDepartmentIdentifier}
-                onChange={(event) => handleDepartmentChange(event.target.value)}
-                disabled={
-                  !selectedOrganizationIdentifier ||
-                  isLoadingDepartments ||
-                  departments.length === 0 ||
-                  isSaving
-                }
-                className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="">
-                  {isLoadingDepartments
-                    ? "Loading departments..."
-                    : "Select department"}
-                </option>
-
-                {departments.map((department) => (
-                  <option
-                    key={department.identifier}
-                    value={department.identifier}
-                  >
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {saveMessage && (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-green-600">
-              <Check className="h-3.5 w-3.5" />
-              {saveMessage}
+    <>
+      <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Plan and manage your team's weekly schedule.
             </p>
-          )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() =>
+                  requestAction({ type: "change-week", offset: -1 })
+                }
+                aria-label="Previous week"
+                disabled={isSaving}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+
+              <span className="min-w-[180px] text-center text-sm font-medium">
+                {weekRange}
+              </span>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() =>
+                  requestAction({ type: "change-week", offset: 1 })
+                }
+                aria-label="Next week"
+                disabled={isSaving}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <Button
+              onClick={handleSaveSchedule}
+              disabled={
+                isLoading ||
+                isSaving ||
+                !selectedDepartmentIdentifier ||
+                employees.length === 0 ||
+                !isDirty
+              }
+            >
+              {isSaving ? (
+                "Saving..."
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" />
+                  Save schedule
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
-        {error && (
-          <div className="border-b bg-destructive/5 px-4 py-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">
+          <div className="flex flex-col gap-4 border-b p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-semibold">Weekly roster</h2>
 
-        <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full table-fixed border-collapse">
-            <colgroup>
-              <col className="w-[20%]" />
-              {days.map((day) => (
-                <col key={day.name} />
-              ))}
-              <col className="w-[10%]" />
-            </colgroup>
-
-            <thead>
-              <tr className="bg-white">
-                <th className="sticky left-0 top-0 z-30 border-b bg-white px-4 py-3 text-left text-sm font-medium">
-                  Employee
-                </th>
-
-                {days.map((day, index) => {
-                  const status = getStaffingStatus(
-                    staffingCounts[index],
-                    [10, 10, 11, 11, 11, 11, 11][index],
-                  );
-
-                  return (
-                    <th
-                      key={day.name}
-                      className="sticky top-0 z-20 border-b bg-white px-2 py-3 text-center text-sm font-medium"
+                  {!isLoading && employees.length > 0 && (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
+                        isDirty
+                          ? "border-amber-200 bg-amber-50 text-amber-700"
+                          : hasSavedSchedule
+                            ? "border-green-200 bg-green-50 text-green-700"
+                            : "border-amber-200 bg-amber-50 text-amber-700"
+                      }`}
                     >
-                      <div>{day.name}</div>
-                      <div className="mt-1 text-xs font-normal text-muted-foreground">
-                        {formatDate(day.date)}
-                      </div>
+                      {isDirty
+                        ? "Unsaved changes"
+                        : hasSavedSchedule
+                          ? "Saved"
+                          : "Draft · Not saved"}
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Click a scheduled shift to mark the day off. Click Off to
+                  choose a shift.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                {hasMultipleShifts &&
+                  departmentShifts.map((shift, index) => {
+                    const color = SHIFT_COLORS[index % SHIFT_COLORS.length];
+
+                    return (
                       <div
-                        className={`mt-1 text-xs font-medium ${status.className}`}
+                        key={shift.identifier}
+                        className="flex items-center gap-1.5"
                       >
-                        {status.label}
+                        <span
+                          className={`h-2.5 w-2.5 rounded-sm ${color.legend}`}
+                        />
+                        <span>
+                          {formatTime(shift.startTime)}–
+                          {formatTime(shift.endTime)}
+                        </span>
                       </div>
-                    </th>
-                  );
-                })}
+                    );
+                  })}
 
-                <th className="sticky right-0 top-0 z-30 border-b bg-white px-4 py-3 text-right text-sm font-medium">
-                  Hours
-                </th>
-              </tr>
-            </thead>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-muted" />
+                  Day off
+                </div>
+              </div>
+            </div>
 
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-12 text-center text-sm text-muted-foreground"
-                  >
-                    Loading schedule...
-                  </td>
-                </tr>
-              ) : employees.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-12 text-center text-sm text-muted-foreground"
-                  >
-                    {!selectedOrganizationIdentifier
-                      ? "Create an organization to get started."
-                      : !selectedDepartmentIdentifier
-                        ? "Select a department to view its employees."
-                        : "No employees found in this department."}
-                  </td>
-                </tr>
-              ) : (
-                employees.map((employee) => (
-                  <tr key={employee.identifier} className="border-b">
-                    <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
-                      {employee.firstName} {employee.lastName}
-                    </td>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <label
+                  htmlFor="schedule-organization"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Organization
+                </label>
 
-                    {days.map((day, dayIndex) => {
-                      const shiftIdentifier =
-                        assignmentsByEmployee[employee.identifier]?.[
-                          dayIndex
-                        ] ?? null;
-                      const shift = departmentShifts.find(
-                        (item) => item.identifier === shiftIdentifier,
-                      );
-                      const isDayOff = !shiftIdentifier;
-                      const isPickerOpen =
-                        openOffCell?.employeeIdentifier ===
-                          employee.identifier &&
-                        openOffCell.dayIndex === dayIndex;
+                <select
+                  id="schedule-organization"
+                  value={selectedOrganizationIdentifier}
+                  onChange={(event) =>
+                    requestAction({
+                      type: "change-organization",
+                      identifier: event.target.value,
+                    })
+                  }
+                  disabled={isLoadingOrganizations || isSaving}
+                  className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                >
+                  <option value="">
+                    {isLoadingOrganizations
+                      ? "Loading organizations..."
+                      : "Select organization"}
+                  </option>
 
-                      const color = shiftIdentifier
-                        ? shiftColorByIdentifier[shiftIdentifier]
-                        : undefined;
+                  {organizations.map((organization) => (
+                    <option
+                      key={organization.identifier}
+                      value={organization.identifier}
+                    >
+                      {organization.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                      return (
-                        <td
-                          key={day.name}
-                          className="relative px-2 py-2 text-center"
+              <div className="flex flex-1 flex-col gap-1.5">
+                <label
+                  htmlFor="schedule-department"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Department
+                </label>
+
+                <select
+                  id="schedule-department"
+                  value={selectedDepartmentIdentifier}
+                  onChange={(event) =>
+                    requestAction({
+                      type: "change-department",
+                      identifier: event.target.value,
+                    })
+                  }
+                  disabled={
+                    !selectedOrganizationIdentifier ||
+                    isLoadingDepartments ||
+                    departments.length === 0 ||
+                    isSaving
+                  }
+                  className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="">
+                    {isLoadingDepartments
+                      ? "Loading departments..."
+                      : "Select department"}
+                  </option>
+
+                  {departments.map((department) => (
+                    <option
+                      key={department.identifier}
+                      value={department.identifier}
+                    >
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {saveMessage && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-green-600">
+                <Check className="h-3.5 w-3.5" />
+                {saveMessage}
+              </p>
+            )}
+          </div>
+
+          {error && (
+            <div className="border-b bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-auto">
+            <table className="w-full table-fixed border-collapse">
+              <colgroup>
+                <col className="w-[20%]" />
+                {days.map((day) => (
+                  <col key={day.name} />
+                ))}
+                <col className="w-[10%]" />
+              </colgroup>
+
+              <thead>
+                <tr className="bg-white">
+                  <th className="sticky left-0 top-0 z-30 border-b bg-white px-4 py-3 text-left text-sm font-medium">
+                    Employee
+                  </th>
+
+                  {days.map((day, index) => {
+                    const status = getStaffingStatus(
+                      staffingCounts[index],
+                      requiredEmployeesByDay[index] ?? 0,
+                    );
+
+                    return (
+                      <th
+                        key={day.name}
+                        className="sticky top-0 z-20 border-b bg-white px-2 py-3 text-center text-sm font-medium"
+                      >
+                        <div>{day.name}</div>
+
+                        <div className="mt-1 text-xs font-normal text-muted-foreground">
+                          {formatDate(day.date)}
+                        </div>
+
+                        <div
+                          className={`mt-1 text-xs font-medium ${status.className}`}
                         >
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={isSaving || departmentShifts.length === 0}
-                            className={`w-full ${
-                              hasMultipleShifts
-                                ? "h-10 px-2 py-2 text-xs tracking-tight"
-                                : ""
-                            } ${
-                              isDayOff
-                                ? "bg-muted text-muted-foreground hover:bg-muted/70"
-                                : hasMultipleShifts && color
-                                  ? color.cell
-                                  : "bg-primary/10 text-primary hover:bg-primary/20"
-                            }`}
-                            onClick={() =>
-                              handleCellClick(employee.identifier, dayIndex)
-                            }
-                          >
-                            {isDayOff
-                              ? "Off"
-                              : hasMultipleShifts && shift
-                                ? `${formatTime(shift.startTime)}–${formatTime(shift.endTime)}`
-                                : "Working"}
-                          </Button>
+                          {staffingCounts[index]} /{" "}
+                          {editingRequirementDay === index ? (
+                            <input
+                              ref={requirementInputRef}
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={requirementDraft}
+                              autoFocus
+                              aria-label={`Required employees on ${day.name}`}
+                              onChange={(event) =>
+                                setRequirementDraft(event.target.value)
+                              }
+                              onBlur={() => {
+                                if (cancelRequirementEditRef.current) {
+                                  cancelRequirementEditRef.current = false;
+                                  return;
+                                }
 
-                          {isPickerOpen && (
-                            <div className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg">
-                              <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                                Select a shift
-                              </p>
-                              <div className="space-y-1">
-                                {departmentShifts.map((option, index) => {
-                                  const optionColor =
-                                    SHIFT_COLORS[index % SHIFT_COLORS.length];
+                                commitRequirementEdit(index);
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
 
-                                  return (
-                                    <button
-                                      key={option.identifier}
-                                      type="button"
-                                      className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
-                                      onClick={() =>
-                                        setEmployeeShift(
-                                          employee.identifier,
-                                          dayIndex,
-                                          option.identifier,
-                                        )
-                                      }
-                                    >
-                                      <span className="font-medium">
-                                        {formatTime(option.startTime)}–
-                                        {formatTime(option.endTime)}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <button
-                                type="button"
-                                className="mt-1 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
-                                onClick={() => setOpenOffCell(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
+                                if (event.key === "Escape") {
+                                  event.preventDefault();
+                                  cancelRequirementEdit();
+                                }
+                              }}
+                              className="inline-block h-5 w-8 border-b border-primary bg-transparent p-0 text-center text-xs font-medium focus:outline-none"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isLoading || isSaving}
+                              onClick={() => startEditingRequirement(index)}
+                              title="Edit required employees"
+                              className="cursor-pointer underline decoration-dotted underline-offset-2 hover:text-primary"
+                            >
+                              {requiredEmployeesByDay[index] ?? 0}
+                            </button>
                           )}
-                        </td>
-                      );
-                    })}
+                        </div>
+                      </th>
+                    );
+                  })}
 
-                    <td className="sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums">
-                      {getWeeklyHours(employee.identifier)}h
+                  <th className="sticky right-0 top-0 z-30 border-b bg-white px-4 py-3 text-right text-sm font-medium">
+                    Hours
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {isLoading ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-12 text-center text-sm text-muted-foreground"
+                    >
+                      Loading schedule...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : employees.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-12 text-center text-sm text-muted-foreground"
+                    >
+                      {!selectedOrganizationIdentifier
+                        ? "Create an organization to get started."
+                        : !selectedDepartmentIdentifier
+                          ? "Select a department to view its employees."
+                          : "No employees found in this department."}
+                    </td>
+                  </tr>
+                ) : (
+                  employees.map((employee) => {
+                    const weeklyHours = getWeeklyHours(employee.identifier);
 
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
-          Staffing figures show scheduled employees compared with the daily
-          target. Each employee is scheduled for five working days per week.
+                    return (
+                      <tr key={employee.identifier} className="border-b">
+                        <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
+                          {employee.firstName} {employee.lastName}
+                        </td>
+
+                        {days.map((day, dayIndex) => {
+                          const shiftIdentifier =
+                            assignmentsByEmployee[employee.identifier]?.[
+                              dayIndex
+                            ] ?? null;
+                          const shift = departmentShifts.find(
+                            (item) => item.identifier === shiftIdentifier,
+                          );
+                          const isDayOff = !shiftIdentifier;
+                          const isPickerOpen =
+                            openOffCell?.employeeIdentifier ===
+                              employee.identifier &&
+                            openOffCell.dayIndex === dayIndex;
+
+                          const color = shiftIdentifier
+                            ? shiftColorByIdentifier[shiftIdentifier]
+                            : undefined;
+
+                          return (
+                            <td
+                              key={day.name}
+                              className="relative px-2 py-2 text-center"
+                            >
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={
+                                  isSaving || departmentShifts.length === 0
+                                }
+                                className={`w-full ${
+                                  hasMultipleShifts
+                                    ? "h-10 px-2 py-2 text-xs tracking-tight"
+                                    : ""
+                                } ${
+                                  isDayOff
+                                    ? "bg-muted text-muted-foreground hover:bg-muted/70"
+                                    : hasMultipleShifts && color
+                                      ? color.cell
+                                      : "bg-primary/10 text-primary hover:bg-primary/20"
+                                }`}
+                                onClick={() =>
+                                  handleCellClick(employee.identifier, dayIndex)
+                                }
+                              >
+                                {isDayOff
+                                  ? "Off"
+                                  : hasMultipleShifts && shift
+                                    ? `${formatTime(shift.startTime)}–${formatTime(shift.endTime)}`
+                                    : "Working"}
+                              </Button>
+
+                              {isPickerOpen && (
+                                <div
+                                  ref={shiftPickerRef}
+                                  className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg"
+                                >
+                                  <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                                    Select a shift
+                                  </p>
+                                  <div className="space-y-1">
+                                    {departmentShifts.map((option, index) => {
+                                      const optionColor =
+                                        SHIFT_COLORS[
+                                          index % SHIFT_COLORS.length
+                                        ];
+
+                                      return (
+                                        <button
+                                          key={option.identifier}
+                                          type="button"
+                                          className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
+                                          onClick={() =>
+                                            setEmployeeShift(
+                                              employee.identifier,
+                                              dayIndex,
+                                              option.identifier,
+                                            )
+                                          }
+                                        >
+                                          <span className="font-medium">
+                                            {formatTime(option.startTime)}–
+                                            {formatTime(option.endTime)}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td
+                          className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums ${getHoursStatus(
+                            weeklyHours,
+                          )}`}
+                        >
+                          {weeklyHours}h
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="border-t px-4 py-3 text-xs text-muted-foreground">
+            Staffing figures show scheduled employees compared with the daily
+            requirement. The requirement applies to the whole day, across all
+            shifts. Each employee is scheduled for five working days per week.
+          </div>
         </div>
       </div>
-    </div>
+
+      {showUnsavedChangesDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              handleStayOnPage();
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="unsaved-dialog-title"
+            aria-describedby="unsaved-dialog-description"
+            className="w-full max-w-md rounded-lg border bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="unsaved-dialog-title"
+              className="text-lg font-semibold tracking-tight"
+            >
+              Unsaved changes
+            </h2>
+
+            <p
+              id="unsaved-dialog-description"
+              className="mt-2 text-sm text-muted-foreground"
+            >
+              You have unsaved changes to this schedule. If you continue, your
+              changes will be lost.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleStayOnPage}
+              >
+                Stay on this page
+              </Button>
+
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDiscardChanges}
+              >
+                Discard changes
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

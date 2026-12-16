@@ -1,4 +1,8 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider,
+} from "react-router-dom";
 
 import { AppLayout } from "@/layouts/app-layout";
 import { OrganizationsPage } from "@/pages/organizations-page";
@@ -6,19 +10,24 @@ import { DepartmentsPage } from "@/pages/departments-page";
 import { TeamPage } from "@/pages/team-page";
 import { SchedulePage } from "@/pages/schedule-page";
 
-function App() {
-  return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<OrganizationsPage />} />
-        <Route path="departments" element={<DepartmentsPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="schedule" element={<SchedulePage />} />
-      </Route>
+const router = createBrowserRouter([
+  {
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <OrganizationsPage /> },
+      { path: "departments", element: <DepartmentsPage /> },
+      { path: "team", element: <TeamPage /> },
+      { path: "schedule", element: <SchedulePage /> },
+    ],
+  },
+  {
+    path: "*",
+    element: <Navigate to="/" replace />,
+  },
+]);
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+function App() {
+  return <RouterProvider router={router} />;
 }
 
 export default App;
