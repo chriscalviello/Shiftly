@@ -134,6 +134,10 @@ function createEmptyAssignments(employees: Employee[]) {
   ) as Record<string, Record<number, string | null>>;
 }
 
+function createDefaultRequirements(employees: Employee[]): number[] {
+  return Array(7).fill(Math.max(0, employees.length - 2));
+}
+
 export function SchedulePage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -150,6 +154,17 @@ export function SchedulePage() {
   const [assignmentsByEmployee, setAssignmentsByEmployee] = useState<
     Record<string, Record<number, string | null>>
   >({});
+
+  const [requiredEmployeesByDay, setRequiredEmployeesByDay] = useState<
+    number[]
+  >(Array(7).fill(0));
+
+  const [editingRequirementDay, setEditingRequirementDay] = useState<
+    number | null
+  >(null);
+  const [requirementDraft, setRequirementDraft] = useState("");
+  const requirementInputRef = useRef<HTMLInputElement>(null);
+  const cancelRequirementEditRef = useRef(false);
 
   const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
 
@@ -180,6 +195,13 @@ export function SchedulePage() {
   } | null>(null);
 
   const shiftPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editingRequirementDay === null) return;
+
+    requirementInputRef.current?.focus();
+    requirementInputRef.current?.select();
+  }, [editingRequirementDay]);
 
   // Close the shift picker when clicking outside it.
   useEffect(() => {
@@ -297,6 +319,7 @@ export function SchedulePage() {
       setEmployees([]);
       setDepartmentShifts([]);
       setAssignmentsByEmployee({});
+      setRequiredEmployeesByDay(Array(7).fill(0));
       setHasLoadedEmployees(false);
       setHasLoadedShifts(false);
       setHasSavedSchedule(false);
@@ -372,6 +395,7 @@ export function SchedulePage() {
         setError(null);
         setSaveMessage(null);
         setAssignmentsByEmployee({});
+        setRequiredEmployeesByDay(createDefaultRequirements(employees));
         setHasSavedSchedule(false);
         setIsDirty(false);
 
@@ -384,6 +408,7 @@ export function SchedulePage() {
 
         if (!result) {
           setAssignmentsByEmployee(createEmptyAssignments(employees));
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
           setIsDirty(false);
           return;
@@ -401,6 +426,9 @@ export function SchedulePage() {
           });
         });
 
+        const loadedRequirements = createDefaultRequirements(employees);
+        const requirementLoadedForDay = Array(7).fill(false) as boolean[];
+
         result.shifts.forEach((scheduleShift) => {
           const dayIndex = days.findIndex(
             (day) =>
@@ -408,6 +436,12 @@ export function SchedulePage() {
           );
 
           if (dayIndex === -1) return;
+
+          // Use the first saved shift's requirement as the shared daily value.
+          if (!requirementLoadedForDay[dayIndex]) {
+            loadedRequirements[dayIndex] = scheduleShift.requiredEmployees;
+            requirementLoadedForDay[dayIndex] = true;
+          }
 
           scheduleShift.assignments.forEach((assignment) => {
             if (loadedAssignments[assignment.employeeIdentifier]) {
@@ -418,6 +452,7 @@ export function SchedulePage() {
         });
 
         setAssignmentsByEmployee(loadedAssignments);
+        setRequiredEmployeesByDay(loadedRequirements);
         setHasSavedSchedule(true);
         setIsDirty(false);
       } catch (loadError) {
@@ -425,10 +460,12 @@ export function SchedulePage() {
 
         if (loadError instanceof ApiError && loadError.status === 404) {
           setAssignmentsByEmployee(createEmptyAssignments(employees));
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
           setIsDirty(false);
         } else {
           setAssignmentsByEmployee({});
+          setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
           setIsDirty(false);
           setError("Unable to load the schedule.");
@@ -493,11 +530,13 @@ export function SchedulePage() {
     setEmployees([]);
     setDepartmentShifts([]);
     setAssignmentsByEmployee({});
+    setRequiredEmployeesByDay(Array(7).fill(0));
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
     setIsDirty(false);
     setOpenOffCell(null);
+    setEditingRequirementDay(null);
     setError(null);
     setSaveMessage(null);
   }
@@ -507,11 +546,13 @@ export function SchedulePage() {
     setEmployees([]);
     setDepartmentShifts([]);
     setAssignmentsByEmployee({});
+    setRequiredEmployeesByDay(Array(7).fill(0));
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
     setIsDirty(false);
     setOpenOffCell(null);
+    setEditingRequirementDay(null);
     setError(null);
     setSaveMessage(null);
   }
@@ -612,6 +653,46 @@ export function SchedulePage() {
     setOpenOffCell(null);
   }
 
+  function setDailyRequirement(dayIndex: number, value: number) {
+    const requiredEmployees = Math.max(0, Math.floor(value));
+
+    if (requiredEmployeesByDay[dayIndex] === requiredEmployees) return;
+
+    setRequiredEmployeesByDay((current) =>
+      current.map((existingValue, index) =>
+        index === dayIndex ? requiredEmployees : existingValue,
+      ),
+    );
+
+    setIsDirty(true);
+    setSaveMessage(null);
+  }
+
+  function startEditingRequirement(dayIndex: number) {
+    setRequirementDraft(String(requiredEmployeesByDay[dayIndex] ?? 0));
+    setEditingRequirementDay(dayIndex);
+  }
+
+  function commitRequirementEdit(dayIndex: number) {
+    const parsedValue = Number(requirementDraft);
+
+    if (
+      requirementDraft.trim() !== "" &&
+      Number.isFinite(parsedValue) &&
+      parsedValue >= 0
+    ) {
+      setDailyRequirement(dayIndex, Math.floor(parsedValue));
+    }
+
+    setEditingRequirementDay(null);
+  }
+
+  function cancelRequirementEdit() {
+    cancelRequirementEditRef.current = true;
+    setEditingRequirementDay(null);
+    requirementInputRef.current?.blur();
+  }
+
   function getWeeklyHours(employeeIdentifier: string): number {
     return days.reduce((total, _, dayIndex) => {
       const shiftIdentifier =
@@ -626,16 +707,16 @@ export function SchedulePage() {
     }, 0);
   }
 
-  function getStaffingStatus(count: number, target: number) {
-    if (count < target) {
-      return { label: `${count} / ${target}`, className: "text-amber-600" };
+  function getStaffingStatus(actual: number, required: number) {
+    if (actual < required) {
+      return { className: "text-amber-600" };
     }
 
-    if (count > target) {
-      return { label: `${count} / ${target}`, className: "text-blue-600" };
+    if (actual > required) {
+      return { className: "text-blue-600" };
     }
 
-    return { label: `${count} / ${target}`, className: "text-green-600" };
+    return { className: "text-green-600" };
   }
 
   function getHoursStatus(hours: number) {
@@ -660,24 +741,6 @@ export function SchedulePage() {
       return;
     }
 
-    const savedShiftByKey = new Map<string, SavedScheduleShift>();
-
-    try {
-      const existing = (await scheduleService.getByWeek(
-        selectedDepartmentIdentifier,
-        formatApiDate(weekStart),
-      )) as SavedSchedule | null;
-
-      existing?.shifts.forEach((shift) => {
-        savedShiftByKey.set(
-          `${shift.date.slice(0, 10)}|${shift.departmentShiftIdentifier}`,
-          shift,
-        );
-      });
-    } catch {
-      // A schedule that does not exist yet is expected to return 404.
-    }
-
     const shiftsToSave: SaveScheduleShiftRequest[] = [];
 
     days.forEach((day, dayIndex) => {
@@ -690,15 +753,10 @@ export function SchedulePage() {
           )
           .map((employee) => employee.identifier);
 
-        const key = `${formatApiDate(day.date)}|${departmentShift.identifier}`;
-        const existingShift = savedShiftByKey.get(key);
-
-        if (employeeIdentifiers.length === 0 && !existingShift) return;
-
         shiftsToSave.push({
           departmentShiftIdentifier: departmentShift.identifier,
           date: formatApiDate(day.date),
-          requiredEmployees: existingShift?.requiredEmployees ?? 1,
+          requiredEmployees: requiredEmployeesByDay[dayIndex] ?? 0,
           employeeIdentifiers,
         });
       });
@@ -973,7 +1031,7 @@ export function SchedulePage() {
                   {days.map((day, index) => {
                     const status = getStaffingStatus(
                       staffingCounts[index],
-                      [10, 10, 11, 11, 11, 11, 11][index],
+                      requiredEmployeesByDay[index] ?? 0,
                     );
 
                     return (
@@ -982,13 +1040,59 @@ export function SchedulePage() {
                         className="sticky top-0 z-20 border-b bg-white px-2 py-3 text-center text-sm font-medium"
                       >
                         <div>{day.name}</div>
+
                         <div className="mt-1 text-xs font-normal text-muted-foreground">
                           {formatDate(day.date)}
                         </div>
+
                         <div
                           className={`mt-1 text-xs font-medium ${status.className}`}
                         >
-                          {status.label}
+                          {staffingCounts[index]} /{" "}
+                          {editingRequirementDay === index ? (
+                            <input
+                              ref={requirementInputRef}
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={requirementDraft}
+                              autoFocus
+                              aria-label={`Required employees on ${day.name}`}
+                              onChange={(event) =>
+                                setRequirementDraft(event.target.value)
+                              }
+                              onBlur={() => {
+                                if (cancelRequirementEditRef.current) {
+                                  cancelRequirementEditRef.current = false;
+                                  return;
+                                }
+
+                                commitRequirementEdit(index);
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
+
+                                if (event.key === "Escape") {
+                                  event.preventDefault();
+                                  cancelRequirementEdit();
+                                }
+                              }}
+                              className="inline-block h-5 w-8 border-b border-primary bg-transparent p-0 text-center text-xs font-medium focus:outline-none"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isLoading || isSaving}
+                              onClick={() => startEditingRequirement(index)}
+                              title="Edit required employees"
+                              className="cursor-pointer underline decoration-dotted underline-offset-2 hover:text-primary"
+                            >
+                              {requiredEmployeesByDay[index] ?? 0}
+                            </button>
+                          )}
                         </div>
                       </th>
                     );
@@ -1144,7 +1248,8 @@ export function SchedulePage() {
 
           <div className="border-t px-4 py-3 text-xs text-muted-foreground">
             Staffing figures show scheduled employees compared with the daily
-            target. Each employee is scheduled for five working days per week.
+            requirement. The requirement applies to the whole day, across all
+            shifts. Each employee is scheduled for five working days per week.
           </div>
         </div>
       </div>
