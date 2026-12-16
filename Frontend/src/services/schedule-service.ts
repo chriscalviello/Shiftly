@@ -1,22 +1,11 @@
-import { apiRequest, ApiError } from "@/lib/api-client";
+import { apiRequest } from "@/lib/api-client";
 import type { Schedule, SaveScheduleRequest } from "@/types/schedule";
 
 export const scheduleService = {
-  async getByWeek(
-    departmentIdentifier: string,
-    weekStartDate: string,
-  ): Promise<Schedule | null> {
-    try {
-      return await apiRequest<Schedule>(
-        `/departments/${departmentIdentifier}/schedules?weekStartDate=${weekStartDate}`,
-      );
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
-        return null;
-      }
-
-      throw error;
-    }
+  getByWeek(departmentIdentifier: string, weekStartDate: string) {
+    return apiRequest<Schedule | null>(
+      `/departments/${departmentIdentifier}/schedules?weekStartDate=${weekStartDate}`,
+    );
   },
 
   save(
@@ -25,7 +14,7 @@ export const scheduleService = {
     request: SaveScheduleRequest,
   ) {
     return apiRequest<void>(
-      `/departments/${departmentIdentifier}/schedules/${weekStartDate}`,
+      `/departments/${departmentIdentifier}/schedules?weekStartDate=${weekStartDate}`,
       {
         method: "PUT",
         body: JSON.stringify(request),
