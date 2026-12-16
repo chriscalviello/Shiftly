@@ -11,6 +11,7 @@ namespace DataAccess
         public DbSet<DepartmentShift> DepartmentShifts => Set<DepartmentShift>();
         public DbSet<Employee> Employees => Set<Employee>();
         public DbSet<Schedule> Schedules => Set<Schedule>();
+        public DbSet<ScheduleShift> ScheduleShifts => Set<ScheduleShift>();
         public DbSet<ScheduleAssignment> ScheduleAssignments => Set<ScheduleAssignment>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
@@ -135,21 +136,42 @@ namespace DataAccess
                     .WithMany()
                     .HasForeignKey(s => s.DepartmentId)
                     .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(s => new { s.DepartmentId, s.WeekStartDate })
+                    .IsUnique();
+            });
+
+            modelBuilder.Entity<ScheduleShift>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+
+                entity.HasIndex(s => s.Identifier).IsUnique();
+                entity.Property(s => s.Identifier).IsRequired();
+
+                entity.HasOne(s => s.Schedule)
+                    .WithMany(s => s.Shifts)
+                    .HasForeignKey(s => s.ScheduleId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(s => s.DepartmentShift)
+                    .WithMany()
+                    .HasForeignKey(s => s.DepartmentShiftId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(s => new { s.ScheduleId, s.Date, s.DepartmentShiftId })
+                    .IsUnique();
             });
 
             modelBuilder.Entity<ScheduleAssignment>(entity =>
             {
                 entity.HasKey(a => a.Id);
 
-                entity.HasIndex(a => a.Identifier)
-                    .IsUnique();
+                entity.HasIndex(a => a.Identifier).IsUnique();
+                entity.Property(a => a.Identifier).IsRequired();
 
-                entity.Property(a => a.Identifier)
-                    .IsRequired();
-
-                entity.HasOne(a => a.Schedule)
+                entity.HasOne(a => a.ScheduleShift)
                     .WithMany(s => s.Assignments)
-                    .HasForeignKey(a => a.ScheduleId)
+                    .HasForeignKey(a => a.ScheduleShiftId)
                     .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(a => a.Employee)
@@ -157,8 +179,7 @@ namespace DataAccess
                     .HasForeignKey(a => a.EmployeeId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                // An employee can have only one assignment per date in a schedule.
-                entity.HasIndex(a => new { a.ScheduleId, a.EmployeeId, a.Date })
+                entity.HasIndex(a => new { a.ScheduleShiftId, a.EmployeeId })
                     .IsUnique();
             });
         }

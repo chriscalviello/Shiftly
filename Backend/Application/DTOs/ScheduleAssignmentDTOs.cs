@@ -5,7 +5,6 @@ public record ScheduleAssignmentDto(
     Guid EmployeeIdentifier,
     string FirstName,
     string LastName,
-    DateOnly Date,
     bool IsWorking
 );
 

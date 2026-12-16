@@ -13,8 +13,8 @@ namespace Domain.Entities
         public int DepartmentId { get; private set; }
         public Department Department { get; private set; } = null!;
 
-        private readonly List<ScheduleAssignment> _assignments = new();
-        public IReadOnlyCollection<ScheduleAssignment> Assignments => _assignments.AsReadOnly();
+        private readonly List<ScheduleShift> _shifts = new();
+        public IReadOnlyCollection<ScheduleShift> Shifts => _shifts.AsReadOnly();
 
         private Schedule() { }
 
@@ -30,24 +30,31 @@ namespace Domain.Entities
             WeekStartDate = weekStartDate;
         }
 
-        public void AddAssignment(Employee employee, DateOnly date, bool isWorking)
+        public ScheduleShift AddShift(
+            DateOnly date,
+            DepartmentShift departmentShift,
+            int requiredEmployees)
         {
-            if (date < WeekStartDate || date >= WeekStartDate.AddDays(7))
-                throw new DomainException("The assignment date is outside the schedule week.");
+            if (date < WeekStartDate || date > WeekStartDate.AddDays(6))
+                throw new DomainException("The shift date must belong to this schedule.");
 
-            if (employee.DepartmentId != DepartmentId)
-                throw new DomainException("The employee does not belong to this department.");
+            if (departmentShift.DepartmentId != DepartmentId)
+                throw new DomainException("The shift does not belong to this department.");
 
-            if (_assignments.Any(a =>
-                a.EmployeeId == employee.Id && a.Date == date))
-                throw new DomainException("An assignment already exists for this employee and date.");
+            var shift = new ScheduleShift(
+                date,
+                requiredEmployees,
+                this,
+                departmentShift);
 
-            _assignments.Add(new ScheduleAssignment(this, employee, date, isWorking));
+            _shifts.Add(shift);
+
+            return shift;
         }
 
-        public void ClearAssignments()
+        public void ClearShifts()
         {
-            _assignments.Clear();
+            _shifts.Clear();
         }
     }
 }
