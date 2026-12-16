@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api-client";
 
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
@@ -115,28 +116,15 @@ function getShiftDurationHours(shift: DepartmentShift): number {
   return minutes / 60;
 }
 
-function createDefaultAssignments(
-  employees: Employee[],
-  shifts: DepartmentShift[],
-): Record<string, Record<number, string | null>> {
-  const assignments: Record<string, Record<number, string | null>> = {};
-  const defaultShiftIdentifier = shifts[0]?.identifier ?? null;
-
-  employees.forEach((employee, employeeIndex) => {
-    const firstDayOff = employeeIndex % 7;
-    const secondDayOff = (employeeIndex + 1) % 7;
-    const daysOff = new Set([firstDayOff, secondDayOff]);
-
-    assignments[employee.identifier] = {};
-
-    DAY_NAMES.forEach((_, dayIndex) => {
-      assignments[employee.identifier][dayIndex] = daysOff.has(dayIndex)
-        ? null
-        : defaultShiftIdentifier;
-    });
-  });
-
-  return assignments;
+function createEmptyAssignments(employees: Employee[]) {
+  return Object.fromEntries(
+    employees.map((employee) => [
+      employee.identifier,
+      Object.fromEntries(
+        Array.from({ length: 7 }, (_, dayIndex) => [dayIndex, null]),
+      ),
+    ]),
+  ) as Record<string, Record<number, string | null>>;
 }
 
 export function SchedulePage() {
@@ -329,6 +317,9 @@ export function SchedulePage() {
         setIsLoadingSchedule(true);
         setError(null);
         setSaveMessage(null);
+        setAssignmentsByEmployee({});
+        setHasSavedSchedule(false);
+        setIsDirty(false);
 
         const result = (await scheduleService.getByWeek(
           selectedDepartmentIdentifier,
@@ -338,9 +329,7 @@ export function SchedulePage() {
         if (!isActive) return;
 
         if (!result) {
-          setAssignmentsByEmployee(
-            createDefaultAssignments(employees, departmentShifts),
-          );
+          setAssignmentsByEmployee(createEmptyAssignments(employees));
           setHasSavedSchedule(false);
           setIsDirty(false);
           return;
@@ -377,8 +366,19 @@ export function SchedulePage() {
         setAssignmentsByEmployee(loadedAssignments);
         setHasSavedSchedule(true);
         setIsDirty(false);
-      } catch {
-        if (isActive) setError("Unable to load the schedule.");
+      } catch (loadError) {
+        if (!isActive) return;
+
+        if (loadError instanceof ApiError && loadError.status === 404) {
+          setAssignmentsByEmployee(createEmptyAssignments(employees));
+          setHasSavedSchedule(false);
+          setIsDirty(false);
+        } else {
+          setAssignmentsByEmployee({});
+          setHasSavedSchedule(false);
+          setIsDirty(false);
+          setError("Unable to load the schedule.");
+        }
       } finally {
         if (isActive) setIsLoadingSchedule(false);
       }
@@ -529,6 +529,12 @@ export function SchedulePage() {
     return { label: `${count} / ${target}`, className: "text-green-600" };
   }
 
+  function getHoursStatus(hours: number) {
+    if (hours < 40) return "text-amber-600";
+    if (hours > 40) return "text-blue-600";
+    return "text-green-600";
+  }
+
   async function handleSaveSchedule() {
     if (!selectedDepartmentIdentifier || employees.length === 0) return;
 
@@ -547,8 +553,6 @@ export function SchedulePage() {
 
     const savedShiftByKey = new Map<string, SavedScheduleShift>();
 
-    // Preserve RequiredEmployees values for shift occurrences already saved.
-    // New occurrences default to one required employee.
     try {
       const existing = (await scheduleService.getByWeek(
         selectedDepartmentIdentifier,
@@ -562,7 +566,7 @@ export function SchedulePage() {
         );
       });
     } catch {
-      // A schedule that does not exist yet is expected to return no content/404.
+      // A schedule that does not exist yet is expected to return 404.
     }
 
     const shiftsToSave: SaveScheduleShiftRequest[] = [];
@@ -895,111 +899,121 @@ export function SchedulePage() {
                   </td>
                 </tr>
               ) : (
-                employees.map((employee) => (
-                  <tr key={employee.identifier} className="border-b">
-                    <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
-                      {employee.firstName} {employee.lastName}
-                    </td>
+                employees.map((employee) => {
+                  const weeklyHours = getWeeklyHours(employee.identifier);
 
-                    {days.map((day, dayIndex) => {
-                      const shiftIdentifier =
-                        assignmentsByEmployee[employee.identifier]?.[
-                          dayIndex
-                        ] ?? null;
-                      const shift = departmentShifts.find(
-                        (item) => item.identifier === shiftIdentifier,
-                      );
-                      const isDayOff = !shiftIdentifier;
-                      const isPickerOpen =
-                        openOffCell?.employeeIdentifier ===
-                          employee.identifier &&
-                        openOffCell.dayIndex === dayIndex;
+                  return (
+                    <tr key={employee.identifier} className="border-b">
+                      <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
+                        {employee.firstName} {employee.lastName}
+                      </td>
 
-                      const color = shiftIdentifier
-                        ? shiftColorByIdentifier[shiftIdentifier]
-                        : undefined;
+                      {days.map((day, dayIndex) => {
+                        const shiftIdentifier =
+                          assignmentsByEmployee[employee.identifier]?.[
+                            dayIndex
+                          ] ?? null;
+                        const shift = departmentShifts.find(
+                          (item) => item.identifier === shiftIdentifier,
+                        );
+                        const isDayOff = !shiftIdentifier;
+                        const isPickerOpen =
+                          openOffCell?.employeeIdentifier ===
+                            employee.identifier &&
+                          openOffCell.dayIndex === dayIndex;
 
-                      return (
-                        <td
-                          key={day.name}
-                          className="relative px-2 py-2 text-center"
-                        >
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={isSaving || departmentShifts.length === 0}
-                            className={`w-full ${
-                              hasMultipleShifts
-                                ? "h-10 px-2 py-2 text-xs tracking-tight"
-                                : ""
-                            } ${
-                              isDayOff
-                                ? "bg-muted text-muted-foreground hover:bg-muted/70"
-                                : hasMultipleShifts && color
-                                  ? color.cell
-                                  : "bg-primary/10 text-primary hover:bg-primary/20"
-                            }`}
-                            onClick={() =>
-                              handleCellClick(employee.identifier, dayIndex)
-                            }
+                        const color = shiftIdentifier
+                          ? shiftColorByIdentifier[shiftIdentifier]
+                          : undefined;
+
+                        return (
+                          <td
+                            key={day.name}
+                            className="relative px-2 py-2 text-center"
                           >
-                            {isDayOff
-                              ? "Off"
-                              : hasMultipleShifts && shift
-                                ? `${formatTime(shift.startTime)}–${formatTime(shift.endTime)}`
-                                : "Working"}
-                          </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={
+                                isSaving || departmentShifts.length === 0
+                              }
+                              className={`w-full ${
+                                hasMultipleShifts
+                                  ? "h-10 px-2 py-2 text-xs tracking-tight"
+                                  : ""
+                              } ${
+                                isDayOff
+                                  ? "bg-muted text-muted-foreground hover:bg-muted/70"
+                                  : hasMultipleShifts && color
+                                    ? color.cell
+                                    : "bg-primary/10 text-primary hover:bg-primary/20"
+                              }`}
+                              onClick={() =>
+                                handleCellClick(employee.identifier, dayIndex)
+                              }
+                            >
+                              {isDayOff
+                                ? "Off"
+                                : hasMultipleShifts && shift
+                                  ? `${formatTime(shift.startTime)}–${formatTime(shift.endTime)}`
+                                  : "Working"}
+                            </Button>
 
-                          {isPickerOpen && (
-                            <div className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg">
-                              <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                                Select a shift
-                              </p>
-                              <div className="space-y-1">
-                                {departmentShifts.map((option, index) => {
-                                  const optionColor =
-                                    SHIFT_COLORS[index % SHIFT_COLORS.length];
+                            {isPickerOpen && (
+                              <div className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg">
+                                <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                                  Select a shift
+                                </p>
+                                <div className="space-y-1">
+                                  {departmentShifts.map((option, index) => {
+                                    const optionColor =
+                                      SHIFT_COLORS[index % SHIFT_COLORS.length];
 
-                                  return (
-                                    <button
-                                      key={option.identifier}
-                                      type="button"
-                                      className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
-                                      onClick={() =>
-                                        setEmployeeShift(
-                                          employee.identifier,
-                                          dayIndex,
-                                          option.identifier,
-                                        )
-                                      }
-                                    >
-                                      <span className="font-medium">
-                                        {formatTime(option.startTime)}–
-                                        {formatTime(option.endTime)}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
+                                    return (
+                                      <button
+                                        key={option.identifier}
+                                        type="button"
+                                        className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
+                                        onClick={() =>
+                                          setEmployeeShift(
+                                            employee.identifier,
+                                            dayIndex,
+                                            option.identifier,
+                                          )
+                                        }
+                                      >
+                                        <span className="font-medium">
+                                          {formatTime(option.startTime)}–
+                                          {formatTime(option.endTime)}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <button
+                                  type="button"
+                                  className="mt-1 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
+                                  onClick={() => setOpenOffCell(null)}
+                                >
+                                  Cancel
+                                </button>
                               </div>
-                              <button
-                                type="button"
-                                className="mt-1 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
-                                onClick={() => setOpenOffCell(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
+                            )}
+                          </td>
+                        );
+                      })}
 
-                    <td className="sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums">
-                      {getWeeklyHours(employee.identifier)}h
-                    </td>
-                  </tr>
-                ))
+                      <td
+                        className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums ${getHoursStatus(
+                          weeklyHours,
+                        )}`}
+                      >
+                        {weeklyHours}h
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
