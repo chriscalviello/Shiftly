@@ -179,6 +179,28 @@ export function SchedulePage() {
     dayIndex: number;
   } | null>(null);
 
+  const shiftPickerRef = useRef<HTMLDivElement>(null);
+
+  // Close the shift picker when clicking outside it.
+  useEffect(() => {
+    if (!openOffCell) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      if (
+        shiftPickerRef.current &&
+        !shiftPickerRef.current.contains(event.target as Node)
+      ) {
+        setOpenOffCell(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+    };
+  }, [openOffCell]);
+
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -564,7 +586,12 @@ export function SchedulePage() {
       return;
     }
 
-    setOpenOffCell({ employeeIdentifier, dayIndex });
+    setOpenOffCell((current) =>
+      current?.employeeIdentifier === employeeIdentifier &&
+      current.dayIndex === dayIndex
+        ? null
+        : { employeeIdentifier, dayIndex },
+    );
   }
 
   function setEmployeeShift(
@@ -1059,7 +1086,10 @@ export function SchedulePage() {
                               </Button>
 
                               {isPickerOpen && (
-                                <div className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg">
+                                <div
+                                  ref={shiftPickerRef}
+                                  className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg"
+                                >
                                   <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                                     Select a shift
                                   </p>
@@ -1091,13 +1121,6 @@ export function SchedulePage() {
                                       );
                                     })}
                                   </div>
-                                  <button
-                                    type="button"
-                                    className="mt-1 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
-                                    onClick={() => setOpenOffCell(null)}
-                                  >
-                                    Cancel
-                                  </button>
                                 </div>
                               )}
                             </td>
