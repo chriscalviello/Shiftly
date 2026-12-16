@@ -1,17 +1,12 @@
-﻿using System;
-namespace Domain.Entities
+﻿namespace Domain.Entities
 {
     public class ScheduleAssignment
     {
         public int Id { get; private set; }
         public Guid Identifier { get; private set; }
 
-        public DateOnly Date { get; private set; }
-
-        public bool IsWorking { get; private set; }
-
-        public int ScheduleId { get; private set; }
-        public Schedule Schedule { get; private set; } = null!;
+        public int ScheduleShiftId { get; private set; }
+        public ScheduleShift ScheduleShift { get; private set; } = null!;
 
         public int EmployeeId { get; private set; }
         public Employee Employee { get; private set; } = null!;
@@ -19,26 +14,18 @@ namespace Domain.Entities
         private ScheduleAssignment() { }
 
         public ScheduleAssignment(
-            Schedule schedule,
-            Employee employee,
-            DateOnly date,
-            bool isWorking)
+            ScheduleShift scheduleShift,
+            Employee employee)
         {
-            Schedule = schedule ?? throw new ArgumentNullException(nameof(schedule));
-            Employee = employee ?? throw new ArgumentNullException(nameof(employee));
+            ScheduleShift = scheduleShift
+                ?? throw new ArgumentNullException(nameof(scheduleShift));
 
-            ScheduleId = schedule.Id;
+            Employee = employee
+                ?? throw new ArgumentNullException(nameof(employee));
+
+            ScheduleShiftId = scheduleShift.Id;
             EmployeeId = employee.Id;
-            Date = date;
-            IsWorking = isWorking;
-
             Identifier = Guid.NewGuid();
-        }
-
-        public void SetWorkingStatus(bool isWorking)
-        {
-            IsWorking = isWorking;
         }
     }
 }
-

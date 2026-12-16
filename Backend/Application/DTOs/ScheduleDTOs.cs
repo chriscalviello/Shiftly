@@ -4,9 +4,16 @@ public record ScheduleDto(
     Guid Identifier,
     Guid DepartmentIdentifier,
     DateOnly WeekStartDate,
-    IReadOnlyList<ScheduleAssignmentDto> Assignments
+    IReadOnlyList<ScheduleShiftDto> Shifts
 );
 
 public record SaveScheduleRequest(
-    IReadOnlyList<SaveScheduleAssignmentRequest> Assignments
+    IReadOnlyList<SaveScheduleShiftRequest> Shifts
+);
+
+public record SaveScheduleShiftRequest(
+    Guid DepartmentShiftIdentifier,
+    DateOnly Date,
+    int RequiredEmployees,
+    IReadOnlyList<Guid> EmployeeIdentifiers
 );

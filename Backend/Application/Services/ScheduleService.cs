@@ -1,4 +1,5 @@
-﻿using Application.DTOs;
+﻿
+using Application.DTOs;
 using Application.Interfaces;
 using Domain.Entities;
 using Domain.Exceptions;
@@ -27,16 +28,15 @@ public class ScheduleService : IScheduleService
         DateOnly weekStartDate,
         CancellationToken ct = default)
     {
+        ValidateWeekStartDate(weekStartDate);
+
         var schedule = await _scheduleRepository
             .GetByDepartmentAndWeekAsync(
                 departmentIdentifier,
                 weekStartDate,
                 ct);
 
-        if (schedule == null)
-            return null;
-
-        return MapToDto(schedule);
+        return schedule == null ? null : MapToDto(schedule);
     }
 
     public async Task SaveAsync(
@@ -50,14 +50,20 @@ public class ScheduleService : IScheduleService
         var department = await _departmentRepository.GetEntityAsync(
             departmentIdentifier,
             includeEmployees: true,
+            includeShifts: true,
             cancellationToken: ct);
 
         if (department == null)
-            throw new DomainException("Department not found.");
+            throw new EntityNotFoundException(
+                $"Department with identifier {departmentIdentifier} not found.");
 
-        var employees = department.Employees.ToList();
+        ValidateShifts(request, department, weekStartDate);
 
-        ValidateAssignments(request, employees, weekStartDate);
+        var employees = department.Employees.ToDictionary(
+            e => e.Identifier);
+
+        var departmentShifts = department.Shifts.ToDictionary(
+            s => s.Identifier);
 
         var schedule = await _scheduleRepository
             .GetByDepartmentAndWeekAsync(
@@ -72,18 +78,25 @@ public class ScheduleService : IScheduleService
         }
         else
         {
-            schedule.ClearAssignments();
+            schedule.ClearShifts();
         }
 
-        foreach (var assignmentRequest in request.Assignments)
+        foreach (var shiftRequest in request.Shifts)
         {
-            var employee = employees.First(
-                e => e.Identifier == assignmentRequest.EmployeeIdentifier);
+            var departmentShift = departmentShifts[
+                shiftRequest.DepartmentShiftIdentifier];
 
-            schedule.AddAssignment(
-                employee,
-                assignmentRequest.Date,
-                assignmentRequest.IsWorking);
+            var scheduleShift = schedule.AddShift(
+                shiftRequest.Date,
+                departmentShift,
+                shiftRequest.RequiredEmployees);
+
+            foreach (var employeeIdentifier in shiftRequest.EmployeeIdentifiers)
+            {
+                var employee = employees[employeeIdentifier];
+
+                scheduleShift.AddAssignment(employee);
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -96,87 +109,110 @@ public class ScheduleService : IScheduleService
                 "The schedule week must start on a Monday.");
     }
 
-    private static void ValidateAssignments(
+    private static void ValidateShifts(
         SaveScheduleRequest request,
-        IReadOnlyCollection<Employee> employees,
+        Department department,
         DateOnly weekStartDate)
     {
-        if (employees.Count == 0)
-            throw new DomainException(
-                "Cannot create a schedule without employees.");
+        if (request.Shifts == null)
+            throw new DomainException("Shifts are required.");
 
         var expectedDates = Enumerable.Range(0, 7)
             .Select(day => weekStartDate.AddDays(day))
             .ToHashSet();
 
-        var employeeIdentifiers = employees
+        var departmentShifts = department.Shifts
+            .ToDictionary(s => s.Identifier);
+
+        var employeeIdentifiers = department.Employees
             .Select(e => e.Identifier)
             .ToHashSet();
 
-        foreach (var assignment in request.Assignments)
+        var usedEmployeeDates = new HashSet<(Guid EmployeeIdentifier, DateOnly Date)>();
+
+        var usedShifts = new HashSet<(Guid DepartmentShiftIdentifier, DateOnly Date)>();
+
+        foreach (var shift in request.Shifts)
         {
-            if (!employeeIdentifiers.Contains(
-                    assignment.EmployeeIdentifier))
+            if (!expectedDates.Contains(shift.Date))
+                throw new DomainException(
+                    "A shift date is outside the selected week.");
+
+            if (shift.RequiredEmployees < 0)
+                throw new DomainException(
+                    "Required employees cannot be negative.");
+
+            if (!departmentShifts.TryGetValue(
+                    shift.DepartmentShiftIdentifier,
+                    out var departmentShift))
             {
                 throw new DomainException(
-                    "An assignment references an employee outside this department.");
+                    "A shift does not belong to this department.");
             }
 
-            if (!expectedDates.Contains(assignment.Date))
+            if (!departmentShift.IsActive)
+                throw new DomainException(
+                    "Inactive department shifts cannot be scheduled.");
+
+            if (!usedShifts.Add((
+                    shift.DepartmentShiftIdentifier,
+                    shift.Date)))
             {
                 throw new DomainException(
-                    "An assignment date is outside the selected week.");
+                    "A department shift can only be scheduled once per day.");
             }
-        }
 
-        var duplicates = request.Assignments
-            .GroupBy(a => new
+            if (shift.EmployeeIdentifiers == null)
+                throw new DomainException(
+                    "Employee identifiers are required.");
+
+            var assignedEmployees = new HashSet<Guid>();
+
+            foreach (var employeeIdentifier in shift.EmployeeIdentifiers)
             {
-                a.EmployeeIdentifier,
-                a.Date
-            })
-            .Any(g => g.Count() > 1);
+                if (!employeeIdentifiers.Contains(employeeIdentifier))
+                    throw new DomainException(
+                        "An assignment references an employee outside this department.");
 
-        if (duplicates)
-            throw new DomainException(
-                "Duplicate employee assignments were provided.");
+                if (!assignedEmployees.Add(employeeIdentifier))
+                    throw new DomainException(
+                        "An employee cannot be assigned twice to the same shift.");
 
-        foreach (var employee in employees)
-        {
-            var employeeAssignments = request.Assignments
-                .Where(a => a.EmployeeIdentifier == employee.Identifier)
-                .ToList();
-
-            if (employeeAssignments.Count != 7)
-                throw new DomainException(
-                    "Each employee must have an assignment for all seven days.");
-
-            var workingDays = employeeAssignments.Count(a => a.IsWorking);
-
-            if (workingDays != 5)
-                throw new DomainException(
-                    "Each employee must have five working days per week.");
+                if (!usedEmployeeDates.Add((employeeIdentifier, shift.Date)))
+                    throw new DomainException(
+                        "An employee cannot be assigned to multiple shifts on the same day.");
+            }
         }
     }
 
     private static ScheduleDto MapToDto(Schedule schedule)
     {
-        var assignments = schedule.Assignments
-            .OrderBy(a => a.Date)
-            .ThenBy(a => a.Employee.LastName)
-            .Select(a => new ScheduleAssignmentDto(
-                a.Identifier,
-                a.Employee.Identifier,
-                a.Employee.FirstName,
-                a.Employee.LastName,
-                a.Date,
-                a.IsWorking))
+        var shifts = schedule.Shifts
+            .OrderBy(s => s.Date)
+            .ThenBy(s => s.DepartmentShift.StartTime)
+            .Select(s => new ScheduleShiftDto(
+                s.Identifier,
+                s.Date,
+                s.DepartmentShift.Identifier,
+                s.DepartmentShift.StartTime,
+                s.DepartmentShift.EndTime,
+                s.RequiredEmployees,
+                s.Assignments
+                    .OrderBy(a => a.Employee.LastName)
+                    .ThenBy(a => a.Employee.FirstName)
+                    .Select(a => new ScheduleAssignmentDto(
+                        a.Identifier,
+                        a.Employee.Identifier,
+                        a.Employee.FirstName,
+                        a.Employee.LastName,
+                        true))
+                    .ToList()))
             .ToList();
 
         return new ScheduleDto(
             schedule.Identifier,
             schedule.Department.Identifier,
             schedule.WeekStartDate,
-            assignments);
+            shifts);
     }
 }

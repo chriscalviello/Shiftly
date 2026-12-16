@@ -60,6 +60,9 @@ namespace DataAccess.Migrations
                     b.Property<Guid>("Identifier")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("TEXT");
 
@@ -144,9 +147,10 @@ namespace DataAccess.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DepartmentId");
-
                     b.HasIndex("Identifier")
+                        .IsUnique();
+
+                    b.HasIndex("DepartmentId", "WeekStartDate")
                         .IsUnique();
 
                     b.ToTable("Schedules");
@@ -158,19 +162,13 @@ namespace DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("EmployeeId")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("Identifier")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsWorking")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("ScheduleId")
+                    b.Property<int>("ScheduleShiftId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -180,10 +178,44 @@ namespace DataAccess.Migrations
                     b.HasIndex("Identifier")
                         .IsUnique();
 
-                    b.HasIndex("ScheduleId", "EmployeeId", "Date")
+                    b.HasIndex("ScheduleShiftId", "EmployeeId")
                         .IsUnique();
 
                     b.ToTable("ScheduleAssignments");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ScheduleShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DepartmentShiftId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("Identifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RequiredEmployees")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentShiftId");
+
+                    b.HasIndex("Identifier")
+                        .IsUnique();
+
+                    b.HasIndex("ScheduleId", "Date", "DepartmentShiftId")
+                        .IsUnique();
+
+                    b.ToTable("ScheduleShifts");
                 });
 
             modelBuilder.Entity("Domain.Entities.Department", b =>
@@ -238,13 +270,32 @@ namespace DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Domain.Entities.Schedule", "Schedule")
+                    b.HasOne("Domain.Entities.ScheduleShift", "ScheduleShift")
                         .WithMany("Assignments")
-                        .HasForeignKey("ScheduleId")
+                        .HasForeignKey("ScheduleShiftId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Employee");
+
+                    b.Navigation("ScheduleShift");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ScheduleShift", b =>
+                {
+                    b.HasOne("Domain.Entities.DepartmentShift", "DepartmentShift")
+                        .WithMany()
+                        .HasForeignKey("DepartmentShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Schedule", "Schedule")
+                        .WithMany("Shifts")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DepartmentShift");
 
                     b.Navigation("Schedule");
                 });
@@ -262,6 +313,11 @@ namespace DataAccess.Migrations
                 });
 
             modelBuilder.Entity("Domain.Entities.Schedule", b =>
+                {
+                    b.Navigation("Shifts");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ScheduleShift", b =>
                 {
                     b.Navigation("Assignments");
                 });

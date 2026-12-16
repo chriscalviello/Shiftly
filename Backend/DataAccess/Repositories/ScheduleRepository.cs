@@ -19,8 +19,11 @@ public class ScheduleRepository : IScheduleRepository
     {
         return await _context.Schedules
             .Include(s => s.Department)
-            .Include(s => s.Assignments)
-                .ThenInclude(a => a.Employee)
+            .Include(s => s.Shifts)
+                .ThenInclude(s => s.DepartmentShift)
+            .Include(s => s.Shifts)
+                .ThenInclude(s => s.Assignments)
+                    .ThenInclude(a => a.Employee)
             .FirstOrDefaultAsync(
                 s => s.Department.Identifier == departmentIdentifier
                      && s.WeekStartDate == weekStartDate,
@@ -33,8 +36,11 @@ public class ScheduleRepository : IScheduleRepository
     {
         return await _context.Schedules
             .Include(s => s.Department)
-            .Include(s => s.Assignments)
-                .ThenInclude(a => a.Employee)
+            .Include(s => s.Shifts)
+                .ThenInclude(s => s.DepartmentShift)
+            .Include(s => s.Shifts)
+                .ThenInclude(s => s.Assignments)
+                    .ThenInclude(a => a.Employee)
             .FirstOrDefaultAsync(
                 s => s.Identifier == identifier,
                 ct);
@@ -43,5 +49,15 @@ public class ScheduleRepository : IScheduleRepository
     public void Add(Schedule schedule)
     {
         _context.Schedules.Add(schedule);
+    }
+
+    public async Task<bool> IsDepartmentShiftUsedAsync(
+        Guid departmentShiftIdentifier,
+        CancellationToken ct = default)
+    {
+        return await _context.ScheduleShifts
+            .AnyAsync(
+                s => s.DepartmentShift.Identifier == departmentShiftIdentifier,
+                ct);
     }
 }

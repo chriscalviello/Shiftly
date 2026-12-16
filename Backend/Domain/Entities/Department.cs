@@ -57,7 +57,7 @@ namespace Domain.Entities
             shift.Update(startTime, endTime);
         }
 
-        public void RemoveShift(Guid shiftIdentifier)
+        public void DeactivateShift(Guid shiftIdentifier)
         {
             var shift = _shifts.FirstOrDefault(
                 s => s.Identifier == shiftIdentifier);
@@ -65,7 +65,7 @@ namespace Domain.Entities
             if (shift is null)
                 throw new InvalidOperationException("Department shift not found.");
 
-            _shifts.Remove(shift);
+            shift.Deactivate();
         }
 
         public Guid AddEmployee(string firstName, string lastName)
