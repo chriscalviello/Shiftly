@@ -32,11 +32,11 @@ public class SchedulesController : ControllerBase
         return Ok(schedule);
     }
 
-    [HttpPut("{weekStartDate}")]
+    [HttpPut]
     public async Task<IActionResult> Save(
         Guid departmentIdentifier,
-        DateOnly weekStartDate,
-        SaveScheduleRequest request,
+        [FromQuery] DateOnly weekStartDate,
+        [FromBody] SaveScheduleRequest request,
         CancellationToken ct)
     {
         await _scheduleService.SaveAsync(

@@ -30,6 +30,7 @@ namespace Domain.Entities
             DepartmentShiftId = departmentShift.Id;
             Date = date;
             RequiredEmployees = requiredEmployees;
+            Identifier = Guid.NewGuid();
         }
 
         public void AddAssignment(Employee employee)
