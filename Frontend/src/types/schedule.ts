@@ -3,23 +3,32 @@ export interface ScheduleAssignment {
   employeeIdentifier: string;
   firstName: string;
   lastName: string;
+}
+
+export interface ScheduleShift {
+  identifier: string;
   date: string;
-  isWorking: boolean;
+  departmentShiftIdentifier: string;
+  startTime: string;
+  endTime: string;
+  requiredEmployees: number;
+  assignments: ScheduleAssignment[];
 }
 
 export interface Schedule {
   identifier: string;
   departmentIdentifier: string;
   weekStartDate: string;
-  assignments: ScheduleAssignment[];
-}
-
-export interface SaveScheduleAssignmentRequest {
-  employeeIdentifier: string;
-  date: string;
-  isWorking: boolean;
+  shifts: ScheduleShift[];
 }
 
 export interface SaveScheduleRequest {
-  assignments: SaveScheduleAssignmentRequest[];
+  shifts: SaveScheduleShiftRequest[];
+}
+
+export interface SaveScheduleShiftRequest {
+  departmentShiftIdentifier: string;
+  date: string;
+  requiredEmployees: number;
+  employeeIdentifiers: string[];
 }
