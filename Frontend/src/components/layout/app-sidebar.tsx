@@ -1,18 +1,10 @@
-import {
-  Building2,
-  CalendarDays,
-  LayoutDashboard,
-  LogOut,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Building2, CalendarDays, LogOut, Settings, Users } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 
 const navigationItems = [
-  { label: "Overview", icon: LayoutDashboard, href: "/" },
   { label: "Schedule", icon: CalendarDays, href: "/schedule" },
   { label: "Team", icon: Users, href: "/team" },
   { label: "Departments", icon: Building2, href: "/departments" },
@@ -46,6 +38,24 @@ export function AppSidebar() {
           Workspace
         </p>
 
+        {user?.isAdmin && (
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              cn(
+                "mb-1 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )
+            }
+          >
+            <Building2 className="size-5" />
+            Organizations
+          </NavLink>
+        )}
+
         {navigationItems.map((item) => {
           const Icon = item.icon;
 
@@ -53,7 +63,6 @@ export function AppSidebar() {
             <NavLink
               key={item.label}
               to={item.href}
-              end={item.href === "/"}
               className={({ isActive }) =>
                 cn(
                   "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",

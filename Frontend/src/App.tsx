@@ -4,7 +4,7 @@ import {
   RouterProvider,
 } from "react-router-dom";
 
-import { AuthProvider } from "@/contexts/auth-context";
+import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import { GuestRoute, ProtectedRoute } from "@/components/auth/protected-route";
 
 import { AppLayout } from "@/layouts/app-layout";
@@ -14,6 +14,16 @@ import { TeamPage } from "@/pages/team-page";
 import { SchedulePage } from "@/pages/schedule-page";
 import { LoginPage } from "@/pages/login-page";
 import { RegisterPage } from "@/pages/register-page";
+
+function HomeRoute() {
+  const { user } = useAuth();
+
+  return user?.isAdmin ? (
+    <OrganizationsPage />
+  ) : (
+    <Navigate to="/schedule" replace />
+  );
+}
 
 const router = createBrowserRouter([
   {
@@ -39,7 +49,7 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <OrganizationsPage /> },
+      { index: true, element: <HomeRoute /> },
       { path: "departments", element: <DepartmentsPage /> },
       { path: "team", element: <TeamPage /> },
       { path: "schedule", element: <SchedulePage /> },
