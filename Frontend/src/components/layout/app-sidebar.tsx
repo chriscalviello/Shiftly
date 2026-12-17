@@ -2,11 +2,13 @@ import {
   Building2,
   CalendarDays,
   LayoutDashboard,
+  LogOut,
   Settings,
   Users,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
+import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 
 const navigationItems = [
@@ -17,12 +19,25 @@ const navigationItems = [
 ];
 
 export function AppSidebar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch {
+      // Keep the user signed in if the logout request fails.
+    }
+  }
+
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col border-r bg-white">
       <div className="flex h-16 items-center gap-3 border-b px-6">
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">
           S
         </div>
+
         <span className="text-xl font-semibold tracking-tight">Shiftly</span>
       </div>
 
@@ -60,7 +75,7 @@ export function AppSidebar() {
           to="/settings"
           className={({ isActive }) =>
             cn(
-              "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+              "mb-3 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
               isActive
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -70,6 +85,25 @@ export function AppSidebar() {
           <Settings className="size-5" />
           Settings
         </NavLink>
+
+        <div className="border-t pt-3">
+          <p className="truncate px-3 text-sm font-medium">{user?.email}</p>
+
+          {user?.isAdmin && (
+            <p className="px-3 pt-1 text-xs text-muted-foreground">
+              Platform administrator
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-2 flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <LogOut className="size-5" />
+            Sign out
+          </button>
+        </div>
       </div>
     </aside>
   );

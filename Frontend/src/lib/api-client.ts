@@ -1,13 +1,14 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-interface RequestOptions extends RequestInit {
-  // We can extend this later if needed.
-}
+interface RequestOptions extends RequestInit {}
 
 export class ApiError extends Error {
-  constructor(public status: number) {
-    super(`API request failed: ${status}`);
+  public status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
     this.name = "ApiError";
+    this.status = status;
   }
 }
 
@@ -17,19 +18,40 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
     },
   });
 
+  const responseText = await response.text();
+
   if (!response.ok) {
-    throw new ApiError(response.status);
+    let message = `API request failed: ${response.status}`;
+
+    if (responseText) {
+      try {
+        const body = JSON.parse(responseText);
+
+        if (Array.isArray(body.errors)) {
+          message = body.errors.join(" ");
+        } else if (typeof body === "string") {
+          message = body;
+        } else if (typeof body.title === "string") {
+          message = body.title;
+        }
+      } catch {
+        message = responseText;
+      }
+    }
+
+    throw new ApiError(response.status, message);
   }
 
-  if (response.status === 201 || response.status === 204) {
+  if (!responseText) {
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  return JSON.parse(responseText) as T;
 }
