@@ -1,7 +1,7 @@
 ﻿
+using Application.DTOs;
 using DataAccess;
 using DataAccess.Identity;
-using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -31,17 +31,19 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
-        var organization = new Organization(request.OrganizationName);
+        var organization = await _dbContext.Organizations
+            .FirstOrDefaultAsync(
+                o => o.Identifier == request.OrganizationIdentifier);
+
+        if (organization is null)
+            return BadRequest("Invalid organization identifier.");
 
         var user = new ApplicationUser
         {
             UserName = request.Email,
             Email = request.Email,
-            Organization = organization
+            OrganizationId = organization.Id
         };
-
-        await using var transaction =
-            await _dbContext.Database.BeginTransactionAsync();
 
         var result = await _userManager.CreateAsync(user, request.Password);
 
@@ -53,14 +55,13 @@ public class AuthController : ControllerBase
             });
         }
 
-        await transaction.CommitAsync();
-
         await _signInManager.SignInAsync(user, isPersistent: false);
 
         return Ok(new
         {
             user.Id,
             user.Email,
+            OrganizationIdentifier = organization.Identifier,
             Organization = organization.Name
         });
     }
@@ -117,12 +118,3 @@ public class AuthController : ControllerBase
         });
     }
 }
-
-public record RegisterRequest(
-    string OrganizationName,
-    string Email,
-    string Password);
-
-public record LoginRequest(
-    string Email,
-    string Password);

@@ -7,13 +7,9 @@ public interface IScheduleRepository
         DateOnly weekStartDate,
         CancellationToken ct = default);
 
-    Task<Schedule?> GetByIdentifierAsync(
-        Guid identifier,
-        CancellationToken ct = default);
-
     void Add(Schedule schedule);
 
     Task<bool> IsDepartmentShiftUsedAsync(
-        Guid departmentShiftIdentifier,
+        int departmentShiftId,
         CancellationToken ct = default);
 }
