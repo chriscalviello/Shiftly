@@ -1,6 +1,7 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
 using Domain.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 // For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
@@ -10,6 +11,7 @@ namespace API.Controllers
     /// <summary>
     /// Endpoints for managing organizations
     /// </summary>
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class OrganizationsController : Controller
