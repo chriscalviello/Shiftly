@@ -1,7 +1,9 @@
-﻿using Application.Interfaces;
-using Microsoft.AspNetCore.Mvc;
+﻿
+using API.Authorization;
 using Application.DTOs;
+using Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
@@ -11,10 +13,14 @@ namespace API.Controllers;
 public class SchedulesController : ControllerBase
 {
     private readonly IScheduleService _scheduleService;
+    private readonly IOrganizationAccessService _organizationAccessService;
 
-    public SchedulesController(IScheduleService scheduleService)
+    public SchedulesController(
+        IScheduleService scheduleService,
+        IOrganizationAccessService organizationAccessService)
     {
         _scheduleService = scheduleService;
+        _organizationAccessService = organizationAccessService;
     }
 
     [HttpGet]
@@ -23,6 +29,10 @@ public class SchedulesController : ControllerBase
         [FromQuery] DateOnly weekStartDate,
         CancellationToken ct)
     {
+        if (!await _organizationAccessService.CanAccessDepartmentAsync(
+                User, departmentIdentifier, ct))
+            return NotFound();
+
         var schedule = await _scheduleService.GetByDepartmentAndWeekAsync(
             departmentIdentifier,
             weekStartDate,
@@ -41,6 +51,10 @@ public class SchedulesController : ControllerBase
         [FromBody] SaveScheduleRequest request,
         CancellationToken ct)
     {
+        if (!await _organizationAccessService.CanAccessDepartmentAsync(
+                User, departmentIdentifier, ct))
+            return NotFound();
+
         await _scheduleService.SaveAsync(
             departmentIdentifier,
             weekStartDate,
@@ -54,12 +68,16 @@ public class SchedulesController : ControllerBase
     public async Task<ActionResult<ScheduleDto>> Generate(
         Guid departmentIdentifier,
         [FromBody] GenerateScheduleRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken ct)
     {
+        if (!await _organizationAccessService.CanAccessDepartmentAsync(
+                User, departmentIdentifier, ct))
+            return NotFound();
+
         var schedule = await _scheduleService.GenerateAsync(
             departmentIdentifier,
             request,
-            cancellationToken);
+            ct);
 
         return Ok(schedule);
     }
