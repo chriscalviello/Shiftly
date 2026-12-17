@@ -80,7 +80,7 @@ export function AppSidebar() {
       </nav>
 
       <div className="border-t p-3">
-        <div className="border-t pt-3">
+        <div className="pt-3">
           <p className="truncate px-3 text-sm font-medium">{user?.email}</p>
 
           {user?.isAdmin && (
