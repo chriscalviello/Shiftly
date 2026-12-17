@@ -1,10 +1,24 @@
 import { apiRequest } from "@/lib/api-client";
-import type { Schedule, SaveScheduleRequest } from "@/types/schedule";
+import type {
+  GenerateScheduleRequest,
+  Schedule,
+  SaveScheduleRequest,
+} from "@/types/schedule";
 
 export const scheduleService = {
   getByWeek(departmentIdentifier: string, weekStartDate: string) {
     return apiRequest<Schedule | null>(
       `/departments/${departmentIdentifier}/schedules?weekStartDate=${weekStartDate}`,
+    );
+  },
+
+  generate(departmentIdentifier: string, request: GenerateScheduleRequest) {
+    return apiRequest<Schedule>(
+      `/departments/${departmentIdentifier}/schedules/generate`,
+      {
+        method: "POST",
+        body: JSON.stringify(request),
+      },
     );
   },
 
