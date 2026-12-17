@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using DataAccess.Identity;
 using Microsoft.AspNetCore.Identity;
 using API.Authorization;
+using API.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -108,8 +109,15 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate(); // <-- automatically creates DB + tables if missing
+    var services = scope.ServiceProvider;
+
+    var db = services.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    await IdentitySeeder.SeedAsync(
+        scope.ServiceProvider,
+        app.Environment,
+        app.Configuration);
 }
 
 // Configure the HTTP request pipeline.

@@ -39,6 +39,7 @@ namespace DataAccess.Repositories
         {
             return await _context.Organizations
                 .AsNoTracking()
+                .Where(o => o.Identifier == identifier)
                 .Select(cs => new OrganizationProjection(
                     cs.Identifier,
                     cs.Name

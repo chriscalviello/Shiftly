@@ -30,34 +30,18 @@ public class ScheduleRepository : IScheduleRepository
                 ct);
     }
 
-    public async Task<Schedule?> GetByIdentifierAsync(
-        Guid identifier,
-        CancellationToken ct = default)
-    {
-        return await _context.Schedules
-            .Include(s => s.Department)
-            .Include(s => s.Shifts)
-                .ThenInclude(s => s.DepartmentShift)
-            .Include(s => s.Shifts)
-                .ThenInclude(s => s.Assignments)
-                    .ThenInclude(a => a.Employee)
-            .FirstOrDefaultAsync(
-                s => s.Identifier == identifier,
-                ct);
-    }
-
     public void Add(Schedule schedule)
     {
         _context.Schedules.Add(schedule);
     }
 
     public async Task<bool> IsDepartmentShiftUsedAsync(
-        Guid departmentShiftIdentifier,
+        int departmentShiftId,
         CancellationToken ct = default)
     {
         return await _context.ScheduleShifts
             .AnyAsync(
-                s => s.DepartmentShift.Identifier == departmentShiftIdentifier,
+                s => s.DepartmentShiftId == departmentShiftId,
                 ct);
     }
 }
