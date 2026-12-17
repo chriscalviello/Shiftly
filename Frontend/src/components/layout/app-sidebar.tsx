@@ -1,4 +1,4 @@
-import { Building2, CalendarDays, LogOut, Settings, Users } from "lucide-react";
+import { Building2, CalendarDays, LogOut, Users } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/contexts/auth-context";
@@ -80,21 +80,6 @@ export function AppSidebar() {
       </nav>
 
       <div className="border-t p-3">
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            cn(
-              "mb-3 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-              isActive
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )
-          }
-        >
-          <Settings className="size-5" />
-          Settings
-        </NavLink>
-
         <div className="border-t pt-3">
           <p className="truncate px-3 text-sm font-medium">{user?.email}</p>
 
