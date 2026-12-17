@@ -1,9 +1,11 @@
 ﻿using Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
 
 namespace API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/departments/{departmentIdentifier:guid}/schedules")]
 public class SchedulesController : ControllerBase

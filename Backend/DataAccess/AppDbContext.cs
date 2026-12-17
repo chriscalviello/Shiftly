@@ -1,10 +1,12 @@
 ﻿
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using DataAccess.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace DataAccess
 {
-    public class AppDbContext : DbContext
+    public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         public DbSet<Organization> Organizations => Set<Organization>();
         public DbSet<Department> Departments => Set<Department>();
@@ -181,6 +183,16 @@ namespace DataAccess
 
                 entity.HasIndex(a => new { a.ScheduleShiftId, a.EmployeeId })
                     .IsUnique();
+            });
+
+            modelBuilder.Entity<ApplicationUser>(entity =>
+            {
+                entity.HasOne(u => u.Organization)
+                    .WithMany()
+                    .HasForeignKey(u => u.OrganizationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(u => u.OrganizationId);
             });
         }
     }
