@@ -3,6 +3,7 @@ import { useBlocker } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 
 import { organizationService } from "@/services/organization-service";
@@ -139,6 +140,8 @@ function createDefaultRequirements(employees: Employee[]): number[] {
 }
 
 export function SchedulePage() {
+  const { user } = useAuth();
+  const isAdmin = user?.isAdmin === true;
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -1021,42 +1024,44 @@ export function SchedulePage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="flex flex-1 flex-col gap-1.5">
-                <label
-                  htmlFor="schedule-organization"
-                  className="text-xs font-medium text-muted-foreground"
-                >
-                  Organization
-                </label>
+              {isAdmin && (
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <label
+                    htmlFor="schedule-organization"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    Organization
+                  </label>
 
-                <select
-                  id="schedule-organization"
-                  value={selectedOrganizationIdentifier}
-                  onChange={(event) =>
-                    requestAction({
-                      type: "change-organization",
-                      identifier: event.target.value,
-                    })
-                  }
-                  disabled={isBusy}
-                  className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
-                >
-                  <option value="">
-                    {isLoadingOrganizations
-                      ? "Loading organizations..."
-                      : "Select organization"}
-                  </option>
-
-                  {organizations.map((organization) => (
-                    <option
-                      key={organization.identifier}
-                      value={organization.identifier}
-                    >
-                      {organization.name}
+                  <select
+                    id="schedule-organization"
+                    value={selectedOrganizationIdentifier}
+                    onChange={(event) =>
+                      requestAction({
+                        type: "change-organization",
+                        identifier: event.target.value,
+                      })
+                    }
+                    disabled={isBusy}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="">
+                      {isLoadingOrganizations
+                        ? "Loading organizations..."
+                        : "Select organization"}
                     </option>
-                  ))}
-                </select>
-              </div>
+
+                    {organizations.map((organization) => (
+                      <option
+                        key={organization.identifier}
+                        value={organization.identifier}
+                      >
+                        {organization.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex flex-1 flex-col gap-1.5">
                 <label
