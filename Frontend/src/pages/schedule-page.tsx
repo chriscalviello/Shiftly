@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, Save } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
@@ -174,10 +174,12 @@ export function SchedulePage() {
   const [isLoadingShifts, setIsLoadingShifts] = useState(false);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const [hasLoadedEmployees, setHasLoadedEmployees] = useState(false);
   const [hasLoadedShifts, setHasLoadedShifts] = useState(false);
   const [hasSavedSchedule, setHasSavedSchedule] = useState(false);
+  const [hasExistingAssignments, setHasExistingAssignments] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const isDirtyRef = useRef(isDirty);
 
@@ -203,7 +205,6 @@ export function SchedulePage() {
     requirementInputRef.current?.select();
   }, [editingRequirementDay]);
 
-  // Close the shift picker when clicking outside it.
   useEffect(() => {
     if (!openOffCell) return;
 
@@ -226,7 +227,6 @@ export function SchedulePage() {
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
-  // Warn users before refreshing or closing the browser tab.
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (!isDirtyRef.current) return;
@@ -323,6 +323,7 @@ export function SchedulePage() {
       setHasLoadedEmployees(false);
       setHasLoadedShifts(false);
       setHasSavedSchedule(false);
+      setHasExistingAssignments(false);
       setIsDirty(false);
       return;
     }
@@ -397,6 +398,7 @@ export function SchedulePage() {
         setAssignmentsByEmployee({});
         setRequiredEmployeesByDay(createDefaultRequirements(employees));
         setHasSavedSchedule(false);
+        setHasExistingAssignments(false);
         setIsDirty(false);
 
         const result = (await scheduleService.getByWeek(
@@ -410,6 +412,7 @@ export function SchedulePage() {
           setAssignmentsByEmployee(createEmptyAssignments(employees));
           setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
+          setHasExistingAssignments(false);
           setIsDirty(false);
           return;
         }
@@ -437,7 +440,6 @@ export function SchedulePage() {
 
           if (dayIndex === -1) return;
 
-          // Use the first saved shift's requirement as the shared daily value.
           if (!requirementLoadedForDay[dayIndex]) {
             loadedRequirements[dayIndex] = scheduleShift.requiredEmployees;
             requirementLoadedForDay[dayIndex] = true;
@@ -451,9 +453,14 @@ export function SchedulePage() {
           });
         });
 
+        const savedHasAssignments = result.shifts.some(
+          (scheduleShift) => scheduleShift.assignments.length > 0,
+        );
+
         setAssignmentsByEmployee(loadedAssignments);
         setRequiredEmployeesByDay(loadedRequirements);
         setHasSavedSchedule(true);
+        setHasExistingAssignments(savedHasAssignments);
         setIsDirty(false);
       } catch (loadError) {
         if (!isActive) return;
@@ -462,11 +469,13 @@ export function SchedulePage() {
           setAssignmentsByEmployee(createEmptyAssignments(employees));
           setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
+          setHasExistingAssignments(false);
           setIsDirty(false);
         } else {
           setAssignmentsByEmployee({});
           setRequiredEmployeesByDay(createDefaultRequirements(employees));
           setHasSavedSchedule(false);
+          setHasExistingAssignments(false);
           setIsDirty(false);
           setError("Unable to load the schedule.");
         }
@@ -509,6 +518,18 @@ export function SchedulePage() {
     );
   }, [employees, assignmentsByEmployee, days]);
 
+  const hasAssignments = useMemo(
+    () =>
+      Object.values(assignmentsByEmployee).some((employeeAssignments) =>
+        Object.values(employeeAssignments).some(
+          (shiftIdentifier) => shiftIdentifier !== null,
+        ),
+      ),
+    [assignmentsByEmployee],
+  );
+
+  const isFutureWeek = weekStart.getTime() > getMonday(new Date()).getTime();
+
   const weekRange = `${formatDate(days[0].date)} – ${formatDate(days[6].date)} ${days[6].date.getFullYear()}`;
   const hasMultipleShifts = departmentShifts.length > 1;
 
@@ -534,6 +555,7 @@ export function SchedulePage() {
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
+    setHasExistingAssignments(false);
     setIsDirty(false);
     setOpenOffCell(null);
     setEditingRequirementDay(null);
@@ -550,6 +572,7 @@ export function SchedulePage() {
     setHasLoadedEmployees(false);
     setHasLoadedShifts(false);
     setHasSavedSchedule(false);
+    setHasExistingAssignments(false);
     setIsDirty(false);
     setOpenOffCell(null);
     setEditingRequirementDay(null);
@@ -689,8 +712,8 @@ export function SchedulePage() {
 
   function cancelRequirementEdit() {
     cancelRequirementEditRef.current = true;
-    setEditingRequirementDay(null);
     requirementInputRef.current?.blur();
+    setEditingRequirementDay(null);
   }
 
   function getWeeklyHours(employeeIdentifier: string): number {
@@ -723,6 +746,70 @@ export function SchedulePage() {
     if (hours < 40) return "text-amber-600";
     if (hours > 40) return "text-blue-600";
     return "text-green-600";
+  }
+
+  const isLoading =
+    isLoadingOrganizations ||
+    isLoadingDepartments ||
+    isLoadingEmployees ||
+    isLoadingShifts ||
+    isLoadingSchedule;
+
+  const isBusy = isLoading || isSaving || isGenerating;
+
+  const canGenerateSchedule =
+    !isBusy &&
+    !!selectedDepartmentIdentifier &&
+    employees.length > 0 &&
+    departmentShifts.length > 0 &&
+    isFutureWeek &&
+    !hasExistingAssignments &&
+    !hasAssignments;
+
+  async function handleGenerateSchedule() {
+    if (!canGenerateSchedule) return;
+
+    try {
+      setIsGenerating(true);
+      setError(null);
+      setSaveMessage(null);
+      setOpenOffCell(null);
+
+      const result = await scheduleService.generate(
+        selectedDepartmentIdentifier,
+        {
+          weekStartDate: formatApiDate(weekStart),
+          requiredEmployeesByDay,
+        },
+      );
+
+      const generatedAssignments = createEmptyAssignments(employees);
+
+      result.shifts.forEach((scheduleShift) => {
+        const dayIndex = days.findIndex(
+          (day) => formatApiDate(day.date) === scheduleShift.date.slice(0, 10),
+        );
+
+        if (dayIndex === -1) return;
+
+        scheduleShift.assignments.forEach((assignment) => {
+          if (generatedAssignments[assignment.employeeIdentifier]) {
+            generatedAssignments[assignment.employeeIdentifier][dayIndex] =
+              scheduleShift.departmentShiftIdentifier;
+          }
+        });
+      });
+
+      setAssignmentsByEmployee(generatedAssignments);
+      setIsDirty(true);
+      setSaveMessage(null);
+    } catch {
+      setError(
+        "Unable to generate the schedule. Check the staffing requirements and try again.",
+      );
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   async function handleSaveSchedule() {
@@ -774,6 +861,9 @@ export function SchedulePage() {
       );
 
       setHasSavedSchedule(true);
+      setHasExistingAssignments(
+        shiftsToSave.some((shift) => shift.employeeIdentifiers.length > 0),
+      );
       setIsDirty(false);
       setSaveMessage("Schedule saved successfully.");
     } catch {
@@ -782,13 +872,6 @@ export function SchedulePage() {
       setIsSaving(false);
     }
   }
-
-  const isLoading =
-    isLoadingOrganizations ||
-    isLoadingDepartments ||
-    isLoadingEmployees ||
-    isLoadingShifts ||
-    isLoadingSchedule;
 
   const showUnsavedChangesDialog =
     pendingAction !== null || blocker.state === "blocked";
@@ -813,7 +896,7 @@ export function SchedulePage() {
                   requestAction({ type: "change-week", offset: -1 })
                 }
                 aria-label="Previous week"
-                disabled={isSaving}
+                disabled={isBusy}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -829,17 +912,25 @@ export function SchedulePage() {
                   requestAction({ type: "change-week", offset: 1 })
                 }
                 aria-label="Next week"
-                disabled={isSaving}
+                disabled={isBusy}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
 
             <Button
+              variant="outline"
+              onClick={handleGenerateSchedule}
+              disabled={!canGenerateSchedule}
+            >
+              <Sparkles className="mr-2 h-4 w-4" />
+              {isGenerating ? "Generating..." : "Generate schedule"}
+            </Button>
+
+            <Button
               onClick={handleSaveSchedule}
               disabled={
-                isLoading ||
-                isSaving ||
+                isBusy ||
                 !selectedDepartmentIdentifier ||
                 employees.length === 0 ||
                 !isDirty
@@ -856,6 +947,18 @@ export function SchedulePage() {
             </Button>
           </div>
         </div>
+
+        {!isLoading &&
+          selectedDepartmentIdentifier &&
+          employees.length > 0 &&
+          departmentShifts.length > 0 &&
+          (!isFutureWeek || hasExistingAssignments || hasAssignments) && (
+            <p className="-mt-4 text-xs text-muted-foreground">
+              {!isFutureWeek
+                ? "Schedule generation is available for future weeks only."
+                : "Schedule generation is only available when the schedule has no existing assignments."}
+            </p>
+          )}
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">
           <div className="flex flex-col gap-4 border-b p-4">
@@ -935,7 +1038,7 @@ export function SchedulePage() {
                       identifier: event.target.value,
                     })
                   }
-                  disabled={isLoadingOrganizations || isSaving}
+                  disabled={isBusy}
                   className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
                 >
                   <option value="">
@@ -976,7 +1079,7 @@ export function SchedulePage() {
                     !selectedOrganizationIdentifier ||
                     isLoadingDepartments ||
                     departments.length === 0 ||
-                    isSaving
+                    isBusy
                   }
                   className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -1085,7 +1188,7 @@ export function SchedulePage() {
                           ) : (
                             <button
                               type="button"
-                              disabled={isLoading || isSaving}
+                              disabled={isBusy}
                               onClick={() => startEditingRequirement(index)}
                               title="Edit required employees"
                               className="cursor-pointer underline decoration-dotted underline-offset-2 hover:text-primary"
@@ -1165,7 +1268,7 @@ export function SchedulePage() {
                                 variant="ghost"
                                 size="sm"
                                 disabled={
-                                  isSaving || departmentShifts.length === 0
+                                  isBusy || departmentShifts.length === 0
                                 }
                                 className={`w-full ${
                                   hasMultipleShifts

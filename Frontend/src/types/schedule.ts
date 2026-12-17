@@ -32,3 +32,8 @@ export interface SaveScheduleShiftRequest {
   requiredEmployees: number;
   employeeIdentifiers: string[];
 }
+
+export interface GenerateScheduleRequest {
+  weekStartDate: string;
+  requiredEmployeesByDay: number[];
+}
