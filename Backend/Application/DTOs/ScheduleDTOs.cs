@@ -17,3 +17,8 @@ public record SaveScheduleShiftRequest(
     int RequiredEmployees,
     IReadOnlyList<Guid> EmployeeIdentifiers
 );
+
+public record GenerateScheduleRequest(
+    DateOnly WeekStartDate,
+    IReadOnlyList<int> RequiredEmployeesByDay
+);

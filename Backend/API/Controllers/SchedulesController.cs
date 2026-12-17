@@ -47,4 +47,18 @@ public class SchedulesController : ControllerBase
 
         return NoContent();
     }
+
+    [HttpPost("generate")]
+    public async Task<ActionResult<ScheduleDto>> Generate(
+        Guid departmentIdentifier,
+        [FromBody] GenerateScheduleRequest request,
+        CancellationToken cancellationToken)
+    {
+        var schedule = await _scheduleService.GenerateAsync(
+            departmentIdentifier,
+            request,
+            cancellationToken);
+
+        return Ok(schedule);
+    }
 }

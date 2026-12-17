@@ -14,4 +14,9 @@ public interface IScheduleService
         DateOnly weekStartDate,
         SaveScheduleRequest request,
         CancellationToken ct = default);
+
+    Task<ScheduleDto> GenerateAsync(
+        Guid departmentIdentifier,
+        GenerateScheduleRequest request,
+        CancellationToken cancellationToken = default);
 }
