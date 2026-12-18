@@ -377,8 +377,8 @@ export function TeamPage() {
 
       <div className="rounded-lg border bg-white">
         <Table>
-          <TableHeader>
-            <TableRow>
+          <TableHeader className="bg-muted/40">
+            <TableRow className="hover:bg-transparent">
               <TableHead>Employee</TableHead>
               <TableHead>Department</TableHead>
               <TableHead className="w-24 text-right">Actions</TableHead>
@@ -453,7 +453,10 @@ export function TeamPage() {
               </TableRow>
             ) : (
               filteredEmployees.map((employee) => (
-                <TableRow key={employee.identifier}>
+                <TableRow
+                  key={employee.identifier}
+                  className="transition-colors hover:bg-muted/30"
+                >
                   <TableCell>
                     <div className="font-medium">
                       {employee.firstName} {employee.lastName}
