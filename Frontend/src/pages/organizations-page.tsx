@@ -143,9 +143,9 @@ export function OrganizationsPage() {
   }
 
   return (
-    <div className="space-y-8 p-8">
+    <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden p-6 lg:p-8">
       {/* Page header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Organizations
@@ -170,14 +170,32 @@ export function OrganizationsPage() {
       </div>
 
       {/* Organizations table */}
-      <div className="rounded-xl border bg-card">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
             Loading organizations...
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-sm text-destructive">
-            {error}
+          <div className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="cursor-pointer"
+              onClick={async () => {
+                setIsLoading(true);
+                setError(null);
+                try {
+                  await refreshOrganizations();
+                } catch {
+                  setError("Unable to load organizations. Please try again.");
+                } finally {
+                  setIsLoading(false);
+                }
+              }}
+            >
+              Try again
+            </Button>
           </div>
         ) : organizations.length === 0 ? (
           <div className="p-8 text-center">
@@ -185,11 +203,23 @@ export function OrganizationsPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               Create your first organization to get started.
             </p>
+            <Button
+              className="mt-4 cursor-pointer"
+              onClick={() => {
+                setEditingOrganization(null);
+                setFormError(null);
+                setOrganizationName("");
+                setIsCreateDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-2 size-4" />
+              Add organization
+            </Button>
           </div>
         ) : (
           <Table>
-            <TableHeader>
-              <TableRow>
+            <TableHeader className="sticky top-0 z-10 bg-muted/40">
+              <TableRow className="hover:bg-transparent">
                 <TableHead>Organization name</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
@@ -197,8 +227,11 @@ export function OrganizationsPage() {
 
             <TableBody>
               {organizations.map((organization) => (
-                <TableRow key={organization.identifier}>
-                  <TableCell className="font-medium">
+                <TableRow
+                  key={organization.identifier}
+                  className="transition-colors hover:bg-muted/30"
+                >
+                  <TableCell className="font-medium break-words">
                     {organization.name}
                   </TableCell>
 

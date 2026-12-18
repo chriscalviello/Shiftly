@@ -63,7 +63,7 @@ export function RegisterPage() {
                 htmlFor="organizationIdentifier"
                 className="text-sm font-medium"
               >
-                Organization ID
+                Organization code
               </label>
 
               <input
@@ -74,12 +74,12 @@ export function RegisterPage() {
                 onChange={(event) =>
                   setOrganizationIdentifier(event.target.value)
                 }
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                placeholder="Enter the code provided by your administrator"
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
 
               <p className="text-xs text-muted-foreground">
-                Ask your organization administrator for its ID.
+                Your organization administrator can provide this code.
               </p>
             </div>
 

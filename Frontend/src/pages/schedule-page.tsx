@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
 
@@ -200,6 +201,11 @@ export function SchedulePage() {
   } | null>(null);
 
   const shiftPickerRef = useRef<HTMLDivElement>(null);
+  const shiftTriggerRef = useRef<HTMLButtonElement>(null);
+  const [shiftPickerPosition, setShiftPickerPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
 
   useEffect(() => {
     if (editingRequirementDay === null) return;
@@ -212,9 +218,10 @@ export function SchedulePage() {
     if (!openOffCell) return;
 
     function handleOutsideClick(event: PointerEvent) {
+      const target = event.target as Node;
       if (
-        shiftPickerRef.current &&
-        !shiftPickerRef.current.contains(event.target as Node)
+        !shiftPickerRef.current?.contains(target) &&
+        !shiftTriggerRef.current?.contains(target)
       ) {
         setOpenOffCell(null);
       }
@@ -226,6 +233,53 @@ export function SchedulePage() {
       document.removeEventListener("pointerdown", handleOutsideClick);
     };
   }, [openOffCell]);
+
+  useEffect(() => {
+    if (!openOffCell) {
+      setShiftPickerPosition(null);
+      return;
+    }
+
+    function updatePosition() {
+      const trigger = shiftTriggerRef.current;
+      const picker = shiftPickerRef.current;
+      if (!trigger || !picker) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const pickerRect = picker.getBoundingClientRect();
+      const viewportPadding = 12;
+      const gap = 6;
+      const spaceBelow = window.innerHeight - triggerRect.bottom - viewportPadding;
+      const spaceAbove = triggerRect.top - viewportPadding;
+      const placeBelow =
+        spaceBelow >= pickerRect.height + gap || spaceBelow >= spaceAbove;
+
+      const top = placeBelow
+        ? Math.min(
+            triggerRect.bottom + gap,
+            window.innerHeight - pickerRect.height - viewportPadding,
+          )
+        : Math.max(viewportPadding, triggerRect.top - pickerRect.height - gap);
+      const left = Math.max(
+        viewportPadding,
+        Math.min(
+          triggerRect.left + triggerRect.width / 2 - pickerRect.width / 2,
+          window.innerWidth - pickerRect.width - viewportPadding,
+        ),
+      );
+
+      setShiftPickerPosition({ top, left });
+    }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [openOffCell, departmentShifts.length]);
 
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -531,7 +585,10 @@ export function SchedulePage() {
     [assignmentsByEmployee],
   );
 
-  const isFutureWeek = weekStart.getTime() > getMonday(new Date()).getTime();
+  const currentWeekStart = getMonday(new Date());
+  const isCurrentWeek = weekStart.getTime() === currentWeekStart.getTime();
+  const todayDate = formatApiDate(new Date());
+  const isFutureWeek = weekStart.getTime() > currentWeekStart.getTime();
 
   const weekRange = `${formatDate(days[0].date)} – ${formatDate(days[6].date)} ${days[6].date.getFullYear()}`;
   const hasMultipleShifts = departmentShifts.length > 1;
@@ -734,14 +791,8 @@ export function SchedulePage() {
   }
 
   function getStaffingStatus(actual: number, required: number) {
-    if (actual < required) {
-      return { className: "text-amber-600" };
-    }
-
-    if (actual > required) {
-      return { className: "text-blue-600" };
-    }
-
+    if (actual < required) return { className: "text-destructive" };
+    if (actual > required) return { className: "text-amber-600" };
     return { className: "text-green-600" };
   }
 
@@ -882,72 +933,127 @@ export function SchedulePage() {
   return (
     <>
       <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Plan and manage your team's weekly schedule.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() =>
-                  requestAction({ type: "change-week", offset: -1 })
-                }
-                aria-label="Previous week"
-                disabled={isBusy}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-
-              <span className="min-w-[180px] text-center text-sm font-medium">
-                {weekRange}
-              </span>
-
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() =>
-                  requestAction({ type: "change-week", offset: 1 })
-                }
-                aria-label="Next week"
-                disabled={isBusy}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+        <div className="space-y-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Plan and manage your team's weekly schedule.
+              </p>
             </div>
 
-            <Button
-              variant="outline"
-              onClick={handleGenerateSchedule}
-              disabled={!canGenerateSchedule}
-            >
-              <Sparkles className="mr-2 h-4 w-4" />
-              {isGenerating ? "Generating..." : "Generate schedule"}
-            </Button>
-
-            <Button
-              onClick={handleSaveSchedule}
-              disabled={
-                isBusy ||
-                !selectedDepartmentIdentifier ||
-                employees.length === 0 ||
-                !isDirty
-              }
-            >
-              {isSaving ? (
-                "Saving..."
-              ) : (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Save schedule
-                </>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+              {!isLoading && employees.length > 0 && (
+                <span
+                  className={`inline-flex h-8 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap ${
+                    isDirty
+                      ? "border-amber-200 bg-amber-50 text-amber-700"
+                      : hasSavedSchedule
+                        ? "border-green-200 bg-green-50 text-green-700"
+                        : "border-muted bg-muted/50 text-muted-foreground"
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {isDirty
+                    ? "Unsaved changes"
+                    : hasSavedSchedule
+                      ? "Saved"
+                      : "Draft · Not saved"}
+                </span>
               )}
-            </Button>
+
+              <Button
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={handleGenerateSchedule}
+                disabled={!canGenerateSchedule}
+              >
+                <Sparkles className="mr-2 h-4 w-4" />
+                {isGenerating ? "Generating..." : "Generate schedule"}
+              </Button>
+
+              <Button
+                className="whitespace-nowrap"
+                onClick={handleSaveSchedule}
+                disabled={
+                  isBusy ||
+                  !selectedDepartmentIdentifier ||
+                  employees.length === 0 ||
+                  !isDirty
+                }
+              >
+                {isSaving ? (
+                  "Saving..."
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Save schedule
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-nowrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    requestAction({ type: "change-week", offset: -1 })
+                  }
+                  aria-label="Previous week"
+                  disabled={isBusy}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+
+                <span className="min-w-[180px] text-center text-sm font-medium">
+                  {weekRange}
+                </span>
+
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    requestAction({ type: "change-week", offset: 1 })
+                  }
+                  aria-label="Next week"
+                  disabled={isBusy}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex items-center"> 
+              {isCurrentWeek ? (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-medium text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Current week
+                </span>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer whitespace-nowrap"
+                  onClick={() =>
+                    requestAction({
+                      type: "change-week",
+                      offset: Math.round(
+                        (currentWeekStart.getTime() - weekStart.getTime()) /
+                          (7 * 24 * 60 * 60 * 1000),
+                      ),
+                    })
+                  }
+                  disabled={isBusy}
+                >
+                  Go to current week
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -956,7 +1062,7 @@ export function SchedulePage() {
           employees.length > 0 &&
           departmentShifts.length > 0 &&
           (!isFutureWeek || hasExistingAssignments || hasAssignments) && (
-            <p className="-mt-4 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {!isFutureWeek
                 ? "Schedule generation is available for future weeks only."
                 : "Schedule generation is only available when the schedule has no existing assignments."}
@@ -967,27 +1073,7 @@ export function SchedulePage() {
           <div className="flex flex-col gap-4 border-b p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold">Weekly roster</h2>
-
-                  {!isLoading && employees.length > 0 && (
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
-                        isDirty
-                          ? "border-amber-200 bg-amber-50 text-amber-700"
-                          : hasSavedSchedule
-                            ? "border-green-200 bg-green-50 text-green-700"
-                            : "border-amber-200 bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {isDirty
-                        ? "Unsaved changes"
-                        : hasSavedSchedule
-                          ? "Saved"
-                          : "Draft · Not saved"}
-                    </span>
-                  )}
-                </div>
+                <h2 className="font-semibold">Weekly roster</h2>
 
                 <p className="mt-1 text-sm text-muted-foreground">
                   Click a scheduled shift to mark the day off. Click Off to
@@ -1121,7 +1207,7 @@ export function SchedulePage() {
           )}
 
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full table-fixed border-collapse">
+            <table className="w-full min-w-[1050px] table-fixed border-collapse">
               <colgroup>
                 <col className="w-[20%]" />
                 {days.map((day) => (
@@ -1145,9 +1231,20 @@ export function SchedulePage() {
                     return (
                       <th
                         key={day.name}
-                        className="sticky top-0 z-20 border-b bg-white px-2 py-3 text-center text-sm font-medium"
+                        className={`sticky top-0 z-20 border-b px-2 py-3 text-center text-sm font-medium ${
+                          formatApiDate(day.date) === todayDate
+                            ? "bg-sky-50"
+                            : "bg-white"
+                        }`}
                       >
-                        <div>{day.name}</div>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <span>{day.name}</span>
+                          {formatApiDate(day.date) === todayDate && (
+                            <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                              Today
+                            </span>
+                          )}
+                        </div>
 
                         <div className="mt-1 text-xs font-normal text-muted-foreground">
                           {formatDate(day.date)}
@@ -1155,6 +1252,7 @@ export function SchedulePage() {
 
                         <div
                           className={`mt-1 text-xs font-medium ${status.className}`}
+                          aria-label={`Staffing: ${staffingCounts[index]} assigned, ${requiredEmployeesByDay[index] ?? 0} required.`}
                         >
                           {staffingCounts[index]} /{" "}
                           {editingRequirementDay === index ? (
@@ -1240,8 +1338,11 @@ export function SchedulePage() {
                     const weeklyHours = getWeeklyHours(employee.identifier);
 
                     return (
-                      <tr key={employee.identifier} className="border-b">
-                        <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
+                      <tr
+                        key={employee.identifier}
+                        className="group border-b transition-colors hover:bg-muted/30"
+                      >
+                        <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2 text-sm font-medium transition-colors group-hover:bg-muted/30">
                           {employee.firstName} {employee.lastName}
                         </td>
 
@@ -1266,16 +1367,17 @@ export function SchedulePage() {
                           return (
                             <td
                               key={day.name}
-                              className="relative px-2 py-2 text-center"
+                              className="relative px-2 py-2 text-center transition-colors group-hover:bg-muted/20"
                             >
                               <Button
+                                ref={isPickerOpen ? shiftTriggerRef : null}
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 disabled={
                                   isBusy || departmentShifts.length === 0
                                 }
-                                className={`w-full ${
+                                className={`w-full cursor-pointer disabled:cursor-not-allowed ${
                                   hasMultipleShifts
                                     ? "h-10 px-2 py-2 text-xs tracking-tight"
                                     : ""
@@ -1297,11 +1399,21 @@ export function SchedulePage() {
                                     : "Working"}
                               </Button>
 
-                              {isPickerOpen && (
-                                <div
-                                  ref={shiftPickerRef}
-                                  className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg"
-                                >
+                              {isPickerOpen &&
+                                createPortal(
+                                  <div
+                                    ref={shiftPickerRef}
+                                    style={{
+                                      position: "fixed",
+                                      top: shiftPickerPosition?.top ?? 0,
+                                      left: shiftPickerPosition?.left ?? 0,
+                                      visibility: shiftPickerPosition
+                                        ? "visible"
+                                        : "hidden",
+                                      zIndex: 100,
+                                    }}
+                                    className="w-44 rounded-md border bg-white p-2 text-left shadow-lg"
+                                  >
                                   <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                                     Select a shift
                                   </p>
@@ -1316,7 +1428,7 @@ export function SchedulePage() {
                                         <button
                                           key={option.identifier}
                                           type="button"
-                                          className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
+                                          className={`flex w-full cursor-pointer items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
                                           onClick={() =>
                                             setEmployeeShift(
                                               employee.identifier,
@@ -1333,14 +1445,15 @@ export function SchedulePage() {
                                       );
                                     })}
                                   </div>
-                                </div>
-                              )}
+                                  </div>,
+                                  document.body,
+                                )}
                             </td>
                           );
                         })}
 
                         <td
-                          className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums ${getHoursStatus(
+                          className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums transition-colors group-hover:bg-muted/30 ${getHoursStatus(
                             weeklyHours,
                           )}`}
                         >
