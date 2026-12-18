@@ -1233,7 +1233,7 @@ export function SchedulePage() {
                         key={day.name}
                         className={`sticky top-0 z-20 border-b px-2 py-3 text-center text-sm font-medium ${
                           formatApiDate(day.date) === todayDate
-                            ? "bg-primary/[0.04]"
+                            ? "bg-sky-50"
                             : "bg-white"
                         }`}
                       >
