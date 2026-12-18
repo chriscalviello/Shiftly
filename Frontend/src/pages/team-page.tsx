@@ -377,7 +377,7 @@ export function TeamPage() {
 
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-white">
         <Table>
-          <TableHeader className="bg-muted/40">
+          <TableHeader className="sticky top-0 z-10 bg-muted/40">
             <TableRow className="hover:bg-transparent">
               <TableHead>Employee</TableHead>
               <TableHead>Department</TableHead>
