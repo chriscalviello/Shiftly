@@ -904,6 +904,27 @@ export function SchedulePage() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
 
+              <Button
+                variant="ghost"
+                size="sm"
+                className="cursor-pointer"
+                onClick={() =>
+                  requestAction({
+                    type: "change-week",
+                    offset: Math.round(
+                      (getMonday(new Date()).getTime() - weekStart.getTime()) /
+                        (7 * 24 * 60 * 60 * 1000),
+                    ),
+                  })
+                }
+                disabled={
+                  isBusy ||
+                  weekStart.getTime() === getMonday(new Date()).getTime()
+                }
+              >
+                This week
+              </Button>
+
               <span className="min-w-[180px] text-center text-sm font-medium">
                 {weekRange}
               </span>
