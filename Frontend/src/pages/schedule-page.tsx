@@ -885,12 +885,44 @@ export function SchedulePage() {
   return (
     <>
       <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
-        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Plan and manage your team's weekly schedule.
-            </p>
+        <div className="space-y-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Plan and manage your team's weekly schedule.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-nowrap items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={handleGenerateSchedule}
+                disabled={!canGenerateSchedule}
+              >
+                <Sparkles className="mr-2 h-4 w-4" />
+                {isGenerating ? "Generating..." : "Generate schedule"}
+              </Button>
+
+              <Button
+                onClick={handleSaveSchedule}
+                disabled={
+                  isBusy ||
+                  !selectedDepartmentIdentifier ||
+                  employees.length === 0 ||
+                  !isDirty
+                }
+              >
+                {isSaving ? (
+                  "Saving..."
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Save schedule
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -949,36 +981,6 @@ export function SchedulePage() {
                   Go to current week
                 </Button>
               )}
-            </div>
-
-            <div className="flex shrink-0 flex-nowrap items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={handleGenerateSchedule}
-              disabled={!canGenerateSchedule}
-            >
-              <Sparkles className="mr-2 h-4 w-4" />
-              {isGenerating ? "Generating..." : "Generate schedule"}
-            </Button>
-
-            <Button
-              onClick={handleSaveSchedule}
-              disabled={
-                isBusy ||
-                !selectedDepartmentIdentifier ||
-                employees.length === 0 ||
-                !isDirty
-              }
-            >
-              {isSaving ? (
-                "Saving..."
-              ) : (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Save schedule
-                </>
-              )}
-            </Button>
             </div>
           </div>
         </div>
