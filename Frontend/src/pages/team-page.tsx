@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
@@ -60,6 +60,7 @@ export function TeamPage() {
   const [employees, setEmployees] = useState<TeamMember[]>([]);
 
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -157,14 +158,21 @@ export function TeamPage() {
   }, [loadTeamData]);
 
   const filteredEmployees = useMemo(() => {
-    if (selectedDepartmentId === "all") {
-      return employees;
-    }
+    const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
 
-    return employees.filter(
-      (employee) => employee.departmentIdentifier === selectedDepartmentId,
-    );
-  }, [employees, selectedDepartmentId]);
+    return employees.filter((employee) => {
+      const matchesDepartment =
+        selectedDepartmentId === "all" ||
+        employee.departmentIdentifier === selectedDepartmentId;
+      const fullName = `${employee.firstName} ${employee.lastName}`.toLocaleLowerCase();
+      const matchesSearch =
+        !normalizedSearch ||
+        fullName.includes(normalizedSearch) ||
+        employee.departmentName.toLocaleLowerCase().includes(normalizedSearch);
+
+      return matchesDepartment && matchesSearch;
+    });
+  }, [employees, searchTerm, selectedDepartmentId]);
 
   function openCreateDialog() {
     setEditingEmployee(null);
@@ -283,35 +291,60 @@ export function TeamPage() {
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full sm:max-w-xs">
-          <label
-            htmlFor="department-filter"
-            className="mb-2 block text-sm font-medium"
-          >
-            Department
-          </label>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="grid w-full gap-3 sm:grid-cols-2 lg:max-w-2xl">
+          <div>
+            <label
+              htmlFor="department-filter"
+              className="mb-2 block text-sm font-medium"
+            >
+              Department
+            </label>
 
-          <select
-            id="department-filter"
-            value={selectedDepartmentId}
-            onChange={(event) => setSelectedDepartmentId(event.target.value)}
-            className={selectClassName}
-            disabled={departments.length === 0}
-          >
-            <option value="all">All departments</option>
+            <select
+              id="department-filter"
+              value={selectedDepartmentId}
+              onChange={(event) => setSelectedDepartmentId(event.target.value)}
+              className={selectClassName}
+              disabled={departments.length === 0}
+            >
+              <option value="all">All departments</option>
 
-            {departments.map((department) => (
-              <option key={department.identifier} value={department.identifier}>
-                {department.name}
-              </option>
-            ))}
-          </select>
+              {departments.map((department) => (
+                <option key={department.identifier} value={department.identifier}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="employee-search"
+              className="mb-2 block text-sm font-medium"
+            >
+              Search team
+            </label>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="employee-search"
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Name or department"
+                aria-label="Search employees by name or department"
+                className="pl-9"
+                disabled={employees.length === 0}
+              />
+            </div>
+          </div>
         </div>
 
-        <p className="text-sm text-muted-foreground sm:self-end">
-          {filteredEmployees.length}{" "}
-          {filteredEmployees.length === 1 ? "employee" : "employees"}
+        <p className="text-sm text-muted-foreground lg:pb-2">
+          Showing {filteredEmployees.length} of {employees.length}{" "}
+          {employees.length === 1 ? "employee" : "employees"}
         </p>
       </div>
 
@@ -386,19 +419,35 @@ export function TeamPage() {
                   <div className="flex flex-col items-center gap-2">
                     <Users className="size-8 text-muted-foreground" />
 
-                    <p className="font-medium">No employees found</p>
-
-                    <p className="text-sm text-muted-foreground">
-                      Add your first employee to get started.
+                    <p className="font-medium">
+                      {searchTerm.trim()
+                        ? "No matching employees"
+                        : "No employees in this department"}
                     </p>
 
-                    <Button
-                      variant="link"
-                      onClick={openCreateDialog}
-                      className="cursor-pointer"
-                    >
-                      Add employee
-                    </Button>
+                    <p className="text-sm text-muted-foreground">
+                      {searchTerm.trim()
+                        ? "Try a different name or department, or clear your search."
+                        : "Add an employee to get started."}
+                    </p>
+
+                    {searchTerm.trim() ? (
+                      <Button
+                        variant="link"
+                        onClick={() => setSearchTerm("")}
+                        className="cursor-pointer"
+                      >
+                        Clear search
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="link"
+                        onClick={openCreateDialog}
+                        className="cursor-pointer"
+                      >
+                        Add employee
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
