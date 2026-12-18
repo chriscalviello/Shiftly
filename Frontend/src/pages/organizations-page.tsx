@@ -143,7 +143,7 @@ export function OrganizationsPage() {
   }
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="min-w-0 space-y-6 p-6 lg:p-8">
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -170,7 +170,7 @@ export function OrganizationsPage() {
       </div>
 
       {/* Organizations table */}
-      <div className="rounded-xl border bg-card">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
             Loading organizations...
@@ -218,8 +218,8 @@ export function OrganizationsPage() {
           </div>
         ) : (
           <Table>
-            <TableHeader>
-              <TableRow>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="hover:bg-transparent">
                 <TableHead>Organization name</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
@@ -227,8 +227,11 @@ export function OrganizationsPage() {
 
             <TableBody>
               {organizations.map((organization) => (
-                <TableRow key={organization.identifier}>
-                  <TableCell className="font-medium">
+                <TableRow
+                  key={organization.identifier}
+                  className="transition-colors hover:bg-muted/30"
+                >
+                  <TableCell className="font-medium break-words">
                     {organization.name}
                   </TableCell>
 
