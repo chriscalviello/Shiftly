@@ -1020,7 +1020,7 @@ export function SchedulePage() {
           employees.length > 0 &&
           departmentShifts.length > 0 &&
           (!isFutureWeek || hasExistingAssignments || hasAssignments) && (
-            <p className="-mt-4 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {!isFutureWeek
                 ? "Schedule generation is available for future weeks only."
                 : "Schedule generation is only available when the schedule has no existing assignments."}
