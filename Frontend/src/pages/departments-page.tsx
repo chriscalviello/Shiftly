@@ -30,12 +30,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+import { useAuth } from "@/contexts/auth-context";
 import { organizationService } from "@/services/organization-service";
 import { departmentService } from "@/services/department-service";
 import type { Organization } from "@/types/organization";
 import type { Department, DepartmentShift } from "@/types/department";
 
 export function DepartmentsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.isAdmin === true;
+
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState("");
 
@@ -372,7 +376,7 @@ export function DepartmentsPage() {
   );
 
   return (
-    <div className="space-y-8 p-8">
+    <div className="space-y-6 p-6 lg:p-8">
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -392,29 +396,31 @@ export function DepartmentsPage() {
         </Button>
       </div>
 
-      {/* Organization selector */}
-      <div className="max-w-sm space-y-2">
-        <label htmlFor="organization-selector" className="text-sm font-medium">
-          Organization
-        </label>
+      {/* Organization selector is only needed when an administrator manages multiple organizations. */}
+      {isAdmin && (
+        <div className="max-w-sm space-y-2">
+          <label htmlFor="organization-selector" className="text-sm font-medium">
+            Organization
+          </label>
 
-        <select
-          id="organization-selector"
-          value={selectedOrganizationId}
-          onChange={(event) => setSelectedOrganizationId(event.target.value)}
-          disabled={isLoadingOrganizations || organizations.length === 0}
-          className="flex h-10 w-full cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {organizations.map((organization) => (
-            <option
-              key={organization.identifier}
-              value={organization.identifier}
-            >
-              {organization.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          <select
+            id="organization-selector"
+            value={selectedOrganizationId}
+            onChange={(event) => setSelectedOrganizationId(event.target.value)}
+            disabled={isLoadingOrganizations || organizations.length === 0}
+            className="flex h-10 w-full cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {organizations.map((organization) => (
+              <option
+                key={organization.identifier}
+                value={organization.identifier}
+              >
+                {organization.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Departments table */}
       <div className="rounded-xl border bg-card">
