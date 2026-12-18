@@ -145,7 +145,7 @@ export function OrganizationsPage() {
   return (
     <div className="space-y-6 p-6 lg:p-8">
       {/* Page header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Organizations
@@ -176,8 +176,26 @@ export function OrganizationsPage() {
             Loading organizations...
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-sm text-destructive">
-            {error}
+          <div className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="cursor-pointer"
+              onClick={async () => {
+                setIsLoading(true);
+                setError(null);
+                try {
+                  await refreshOrganizations();
+                } catch {
+                  setError("Unable to load organizations. Please try again.");
+                } finally {
+                  setIsLoading(false);
+                }
+              }}
+            >
+              Try again
+            </Button>
           </div>
         ) : organizations.length === 0 ? (
           <div className="p-8 text-center">
@@ -185,6 +203,18 @@ export function OrganizationsPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               Create your first organization to get started.
             </p>
+            <Button
+              className="mt-4 cursor-pointer"
+              onClick={() => {
+                setEditingOrganization(null);
+                setFormError(null);
+                setOrganizationName("");
+                setIsCreateDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-2 size-4" />
+              Add organization
+            </Button>
           </div>
         ) : (
           <Table>
