@@ -738,14 +738,20 @@ export function SchedulePage() {
 
   function getStaffingStatus(actual: number, required: number) {
     if (actual < required) {
-      return { className: "text-amber-600" };
+      return {
+        label: `Short by ${required - actual}`,
+        className: "text-destructive",
+      };
     }
 
     if (actual > required) {
-      return { className: "text-blue-600" };
+      return {
+        label: `Over by ${actual - required}`,
+        className: "text-amber-600",
+      };
     }
 
-    return { className: "text-green-600" };
+    return { label: "Balanced", className: "text-green-600" };
   }
 
   function getHoursStatus(hours: number) {
@@ -1157,7 +1163,7 @@ export function SchedulePage() {
           )}
 
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full table-fixed border-collapse">
+            <table className="w-full min-w-[1050px] table-fixed border-collapse">
               <colgroup>
                 <col className="w-[20%]" />
                 {days.map((day) => (
@@ -1202,6 +1208,7 @@ export function SchedulePage() {
 
                         <div
                           className={`mt-1 text-xs font-medium ${status.className}`}
+                          aria-label={`Staffing: ${staffingCounts[index]} assigned, ${requiredEmployeesByDay[index] ?? 0} required. ${status.label}.`}
                         >
                           {staffingCounts[index]} /{" "}
                           {editingRequirementDay === index ? (
@@ -1249,6 +1256,9 @@ export function SchedulePage() {
                             </button>
                           )}
                         </div>
+                        <div className={`mt-0.5 text-[10px] font-medium ${status.className}`}>
+                          {status.label}
+                        </div>
                       </th>
                     );
                   })}
@@ -1287,8 +1297,11 @@ export function SchedulePage() {
                     const weeklyHours = getWeeklyHours(employee.identifier);
 
                     return (
-                      <tr key={employee.identifier} className="border-b">
-                        <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm font-medium">
+                      <tr
+                        key={employee.identifier}
+                        className="group border-b transition-colors hover:bg-muted/30"
+                      >
+                        <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2 text-sm font-medium transition-colors group-hover:bg-muted/30">
                           {employee.firstName} {employee.lastName}
                         </td>
 
@@ -1313,7 +1326,7 @@ export function SchedulePage() {
                           return (
                             <td
                               key={day.name}
-                              className="relative px-2 py-2 text-center"
+                              className="relative px-2 py-2 text-center transition-colors group-hover:bg-muted/20"
                             >
                               <Button
                                 type="button"
@@ -1387,7 +1400,7 @@ export function SchedulePage() {
                         })}
 
                         <td
-                          className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums ${getHoursStatus(
+                          className={`sticky right-0 z-10 bg-white px-4 py-2 text-right text-sm font-medium tabular-nums transition-colors group-hover:bg-muted/30 ${getHoursStatus(
                             weeklyHours,
                           )}`}
                         >
