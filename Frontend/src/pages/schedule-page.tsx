@@ -1400,14 +1400,16 @@ export function SchedulePage() {
                               </Button>
 
                               {isPickerOpen &&
-                                shiftPickerPosition &&
                                 createPortal(
                                   <div
                                     ref={shiftPickerRef}
                                     style={{
                                       position: "fixed",
-                                      top: shiftPickerPosition.top,
-                                      left: shiftPickerPosition.left,
+                                      top: shiftPickerPosition?.top ?? 0,
+                                      left: shiftPickerPosition?.left ?? 0,
+                                      visibility: shiftPickerPosition
+                                        ? "visible"
+                                        : "hidden",
                                       zIndex: 100,
                                     }}
                                     className="w-44 rounded-md border bg-white p-2 text-left shadow-lg"
