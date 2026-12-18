@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
 
@@ -200,6 +201,11 @@ export function SchedulePage() {
   } | null>(null);
 
   const shiftPickerRef = useRef<HTMLDivElement>(null);
+  const shiftTriggerRef = useRef<HTMLButtonElement>(null);
+  const [shiftPickerPosition, setShiftPickerPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
 
   useEffect(() => {
     if (editingRequirementDay === null) return;
@@ -212,9 +218,10 @@ export function SchedulePage() {
     if (!openOffCell) return;
 
     function handleOutsideClick(event: PointerEvent) {
+      const target = event.target as Node;
       if (
-        shiftPickerRef.current &&
-        !shiftPickerRef.current.contains(event.target as Node)
+        !shiftPickerRef.current?.contains(target) &&
+        !shiftTriggerRef.current?.contains(target)
       ) {
         setOpenOffCell(null);
       }
@@ -226,6 +233,53 @@ export function SchedulePage() {
       document.removeEventListener("pointerdown", handleOutsideClick);
     };
   }, [openOffCell]);
+
+  useEffect(() => {
+    if (!openOffCell) {
+      setShiftPickerPosition(null);
+      return;
+    }
+
+    function updatePosition() {
+      const trigger = shiftTriggerRef.current;
+      const picker = shiftPickerRef.current;
+      if (!trigger || !picker) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const pickerRect = picker.getBoundingClientRect();
+      const viewportPadding = 12;
+      const gap = 6;
+      const spaceBelow = window.innerHeight - triggerRect.bottom - viewportPadding;
+      const spaceAbove = triggerRect.top - viewportPadding;
+      const placeBelow =
+        spaceBelow >= pickerRect.height + gap || spaceBelow >= spaceAbove;
+
+      const top = placeBelow
+        ? Math.min(
+            triggerRect.bottom + gap,
+            window.innerHeight - pickerRect.height - viewportPadding,
+          )
+        : Math.max(viewportPadding, triggerRect.top - pickerRect.height - gap);
+      const left = Math.max(
+        viewportPadding,
+        Math.min(
+          triggerRect.left + triggerRect.width / 2 - pickerRect.width / 2,
+          window.innerWidth - pickerRect.width - viewportPadding,
+        ),
+      );
+
+      setShiftPickerPosition({ top, left });
+    }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [openOffCell, departmentShifts.length]);
 
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -737,21 +791,9 @@ export function SchedulePage() {
   }
 
   function getStaffingStatus(actual: number, required: number) {
-    if (actual < required) {
-      return {
-        label: `Short by ${required - actual}`,
-        className: "text-destructive",
-      };
-    }
-
-    if (actual > required) {
-      return {
-        label: `Over by ${actual - required}`,
-        className: "text-amber-600",
-      };
-    }
-
-    return { label: "Balanced", className: "text-green-600" };
+    if (actual < required) return { className: "text-destructive" };
+    if (actual > required) return { className: "text-amber-600" };
+    return { className: "text-green-600" };
   }
 
   function getHoursStatus(hours: number) {
@@ -1210,7 +1252,7 @@ export function SchedulePage() {
 
                         <div
                           className={`mt-1 text-xs font-medium ${status.className}`}
-                          aria-label={`Staffing: ${staffingCounts[index]} assigned, ${requiredEmployeesByDay[index] ?? 0} required. ${status.label}.`}
+                          aria-label={`Staffing: ${staffingCounts[index]} assigned, ${requiredEmployeesByDay[index] ?? 0} required.`}
                         >
                           {staffingCounts[index]} /{" "}
                           {editingRequirementDay === index ? (
@@ -1257,9 +1299,6 @@ export function SchedulePage() {
                               {requiredEmployeesByDay[index] ?? 0}
                             </button>
                           )}
-                        </div>
-                        <div className={`mt-0.5 text-[10px] font-medium ${status.className}`}>
-                          {status.label}
                         </div>
                       </th>
                     );
@@ -1331,6 +1370,7 @@ export function SchedulePage() {
                               className="relative px-2 py-2 text-center transition-colors group-hover:bg-muted/20"
                             >
                               <Button
+                                ref={isPickerOpen ? shiftTriggerRef : null}
                                 type="button"
                                 variant="ghost"
                                 size="sm"
@@ -1359,11 +1399,19 @@ export function SchedulePage() {
                                     : "Working"}
                               </Button>
 
-                              {isPickerOpen && (
-                                <div
-                                  ref={shiftPickerRef}
-                                  className="absolute left-1/2 top-full z-40 mt-1 w-44 -translate-x-1/2 rounded-md border bg-white p-2 text-left shadow-lg"
-                                >
+                              {isPickerOpen &&
+                                shiftPickerPosition &&
+                                createPortal(
+                                  <div
+                                    ref={shiftPickerRef}
+                                    style={{
+                                      position: "fixed",
+                                      top: shiftPickerPosition.top,
+                                      left: shiftPickerPosition.left,
+                                      zIndex: 100,
+                                    }}
+                                    className="w-44 rounded-md border bg-white p-2 text-left shadow-lg"
+                                  >
                                   <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                                     Select a shift
                                   </p>
@@ -1395,8 +1443,9 @@ export function SchedulePage() {
                                       );
                                     })}
                                   </div>
-                                </div>
-                              )}
+                                  </div>,
+                                  document.body,
+                                )}
                             </td>
                           );
                         })}
