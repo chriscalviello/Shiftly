@@ -272,7 +272,7 @@ export function TeamPage() {
   }
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden p-6 lg:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
@@ -375,7 +375,7 @@ export function TeamPage() {
         </div>
       )}
 
-      <div className="rounded-lg border bg-white">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-white">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow className="hover:bg-transparent">
