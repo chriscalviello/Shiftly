@@ -143,7 +143,7 @@ export function OrganizationsPage() {
   }
 
   return (
-    <div className="min-w-0 space-y-6 p-6 lg:p-8">
+    <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden p-6 lg:p-8">
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -170,7 +170,7 @@ export function OrganizationsPage() {
       </div>
 
       {/* Organizations table */}
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
             Loading organizations...
@@ -218,7 +218,7 @@ export function OrganizationsPage() {
           </div>
         ) : (
           <Table>
-            <TableHeader className="bg-muted/40">
+            <TableHeader className="sticky top-0 z-10 bg-muted/40">
               <TableRow className="hover:bg-transparent">
                 <TableHead>Organization name</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
