@@ -900,9 +900,30 @@ export function SchedulePage() {
               </p>
             </div>
 
-            <div className="flex shrink-0 flex-nowrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+              {!isLoading && employees.length > 0 && (
+                <span
+                  className={`inline-flex h-8 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap ${
+                    isDirty
+                      ? "border-amber-200 bg-amber-50 text-amber-700"
+                      : hasSavedSchedule
+                        ? "border-green-200 bg-green-50 text-green-700"
+                        : "border-muted bg-muted/50 text-muted-foreground"
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {isDirty
+                    ? "Unsaved changes"
+                    : hasSavedSchedule
+                      ? "Saved"
+                      : "Draft · Not saved"}
+                </span>
+              )}
+
               <Button
                 variant="outline"
+                className="whitespace-nowrap"
                 onClick={handleGenerateSchedule}
                 disabled={!canGenerateSchedule}
               >
@@ -911,6 +932,7 @@ export function SchedulePage() {
               </Button>
 
               <Button
+                className="whitespace-nowrap"
                 onClick={handleSaveSchedule}
                 disabled={
                   isBusy ||
@@ -1009,27 +1031,7 @@ export function SchedulePage() {
           <div className="flex flex-col gap-4 border-b p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold">Weekly roster</h2>
-
-                  {!isLoading && employees.length > 0 && (
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
-                        isDirty
-                          ? "border-amber-200 bg-amber-50 text-amber-700"
-                          : hasSavedSchedule
-                            ? "border-green-200 bg-green-50 text-green-700"
-                            : "border-amber-200 bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {isDirty
-                        ? "Unsaved changes"
-                        : hasSavedSchedule
-                          ? "Saved"
-                          : "Draft · Not saved"}
-                    </span>
-                  )}
-                </div>
+                <h2 className="font-semibold">Weekly roster</h2>
 
                 <p className="mt-1 text-sm text-muted-foreground">
                   Click a scheduled shift to mark the day off. Click Off to
