@@ -531,7 +531,10 @@ export function SchedulePage() {
     [assignmentsByEmployee],
   );
 
-  const isFutureWeek = weekStart.getTime() > getMonday(new Date()).getTime();
+  const currentWeekStart = getMonday(new Date());
+  const isCurrentWeek = weekStart.getTime() === currentWeekStart.getTime();
+  const todayDate = formatApiDate(new Date());
+  const isFutureWeek = weekStart.getTime() > currentWeekStart.getTime();
 
   const weekRange = `${formatDate(days[0].date)} – ${formatDate(days[6].date)} ${days[6].date.getFullYear()}`;
   const hasMultipleShifts = departmentShifts.length > 1;
@@ -891,56 +894,62 @@ export function SchedulePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() =>
-                  requestAction({ type: "change-week", offset: -1 })
-                }
-                aria-label="Previous week"
-                disabled={isBusy}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    requestAction({ type: "change-week", offset: -1 })
+                  }
+                  aria-label="Previous week"
+                  disabled={isBusy}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
 
-              <span className="min-w-[180px] text-center text-sm font-medium">
-                {weekRange}
-              </span>
+                <span className="min-w-[180px] text-center text-sm font-medium">
+                  {weekRange}
+                </span>
 
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() =>
-                  requestAction({ type: "change-week", offset: 1 })
-                }
-                aria-label="Next week"
-                disabled={isBusy}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    requestAction({ type: "change-week", offset: 1 })
+                  }
+                  aria-label="Next week"
+                  disabled={isBusy}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {isCurrentWeek ? (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-medium text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Current week
+                </span>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() =>
+                    requestAction({
+                      type: "change-week",
+                      offset: Math.round(
+                        (currentWeekStart.getTime() - weekStart.getTime()) /
+                          (7 * 24 * 60 * 60 * 1000),
+                      ),
+                    })
+                  }
+                  disabled={isBusy}
+                >
+                  Go to current week
+                </Button>
+              )}
             </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="cursor-pointer"
-              onClick={() =>
-                requestAction({
-                  type: "change-week",
-                  offset: Math.round(
-                    (getMonday(new Date()).getTime() - weekStart.getTime()) /
-                      (7 * 24 * 60 * 60 * 1000),
-                  ),
-                })
-              }
-              disabled={
-                isBusy ||
-                weekStart.getTime() === getMonday(new Date()).getTime()
-              }
-            >
-              This week
-            </Button>
 
             <Button
               variant="outline"
@@ -1166,9 +1175,20 @@ export function SchedulePage() {
                     return (
                       <th
                         key={day.name}
-                        className="sticky top-0 z-20 border-b bg-white px-2 py-3 text-center text-sm font-medium"
+                        className={`sticky top-0 z-20 border-b px-2 py-3 text-center text-sm font-medium ${
+                          formatApiDate(day.date) === todayDate
+                            ? "bg-primary/[0.04]"
+                            : "bg-white"
+                        }`}
                       >
-                        <div>{day.name}</div>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <span>{day.name}</span>
+                          {formatApiDate(day.date) === todayDate && (
+                            <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                              Today
+                            </span>
+                          )}
+                        </div>
 
                         <div className="mt-1 text-xs font-normal text-muted-foreground">
                           {formatDate(day.date)}
