@@ -1377,7 +1377,7 @@ export function SchedulePage() {
                                 disabled={
                                   isBusy || departmentShifts.length === 0
                                 }
-                                className={`w-full ${
+                                className={`w-full cursor-pointer disabled:cursor-not-allowed ${
                                   hasMultipleShifts
                                     ? "h-10 px-2 py-2 text-xs tracking-tight"
                                     : ""
@@ -1428,7 +1428,7 @@ export function SchedulePage() {
                                         <button
                                           key={option.identifier}
                                           type="button"
-                                          className={`flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
+                                          className={`flex w-full cursor-pointer items-center gap-2 rounded px-3 py-2.5 text-left text-xs hover:opacity-80 ${optionColor.cell}`}
                                           onClick={() =>
                                             setEmployeeShift(
                                               employee.identifier,
