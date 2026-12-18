@@ -885,7 +885,7 @@ export function SchedulePage() {
   return (
     <>
       <div className="flex h-full min-h-0 flex-col gap-6 p-6 lg:p-8">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -951,6 +951,7 @@ export function SchedulePage() {
               )}
             </div>
 
+            <div className="flex shrink-0 flex-nowrap items-center gap-3">
             <Button
               variant="outline"
               onClick={handleGenerateSchedule}
@@ -978,6 +979,7 @@ export function SchedulePage() {
                 </>
               )}
             </Button>
+            </div>
           </div>
         </div>
 
