@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+using Application.Interfaces;
 using Application.Services;
 using DataAccess;
 using DataAccess.Repositories;
@@ -11,22 +11,8 @@ using API.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("Frontend", policy =>
-    {
-        policy
-            .WithOrigins("http://localhost:5173")
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
-    });
-});
-
 // Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -41,7 +27,6 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 
-    // Enable data annotations to show constraints in Swagger
     c.EnableAnnotations();
 });
 
@@ -86,13 +71,31 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
-                       ?? builder.Configuration.GetConnectionString("Default")
-                       ?? "Data Source=app.db";
+                       ?? builder.Configuration.GetConnectionString("Default");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    if (!builder.Environment.IsDevelopment() &&
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("HOME")))
+    {
+        // App Service's HOME directory is persistent across app restarts and deployments.
+        var dataDirectory = Path.Combine(
+            Environment.GetEnvironmentVariable("HOME")!,
+            "data");
+
+        Directory.CreateDirectory(dataDirectory);
+        connectionString = $"Data Source={Path.Combine(dataDirectory, "shiftly.db")}";
+    }
+    else
+    {
+        connectionString = "Data Source=app.db";
+    }
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(connectionString));
 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-
 builder.Services.AddScoped<IOrganizationAccessService, OrganizationAccessService>();
 
 builder.Services.AddScoped<IOrganizationService, OrganizationService>();
@@ -109,9 +112,7 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
-
-    var db = services.GetRequiredService<AppDbContext>();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
 
     await IdentitySeeder.SeedAsync(
@@ -120,7 +121,11 @@ using (var scope = app.Services.CreateScope())
         app.Configuration);
 }
 
-// Configure the HTTP request pipeline.
+// Serve the built React application from the same origin as the API.
+// This keeps cookie authentication same-site and avoids production CORS configuration.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -128,12 +133,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-app.UseCors("Frontend");
-
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapFallbackToFile("index.html");
 
 app.Run();
