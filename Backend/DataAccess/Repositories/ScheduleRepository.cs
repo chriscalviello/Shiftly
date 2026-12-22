@@ -36,12 +36,10 @@ public class ScheduleRepository : IScheduleRepository
     }
 
     public async Task<bool> IsDepartmentShiftUsedAsync(
-        Guid departmentShiftIdentifier,
+        int departmentShiftId,
         CancellationToken ct = default)
     {
         return await _context.ScheduleShifts
-            .AnyAsync(
-                s => s.DepartmentShift.Identifier == departmentShiftIdentifier,
-                ct);
+            .AnyAsync(s => s.DepartmentShiftId == departmentShiftId, ct);
     }
 }
