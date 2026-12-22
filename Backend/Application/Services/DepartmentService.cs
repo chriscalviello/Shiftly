@@ -174,7 +174,7 @@ namespace Application.Services
                 throw new DomainException("An inactive shift cannot be updated.");
 
             var isUsed = await _scheduleRepository.IsDepartmentShiftUsedAsync(
-                shiftIdentifier,
+                shift.Id,
                 ct);
 
             if (isUsed)
