@@ -1,7 +1,12 @@
-﻿namespace Application.DTOs
+namespace Application.DTOs
 {
     public record RegisterRequest(
         Guid OrganizationIdentifier,
+        string Email,
+        string Password);
+
+    public record RegisterFirstOrganizationRequest(
+        string OrganizationName,
         string Email,
         string Password);
 
@@ -9,4 +14,3 @@
         string Email,
         string Password);
 }
-
