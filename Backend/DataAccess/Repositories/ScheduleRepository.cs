@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess.Repositories;
@@ -40,8 +40,6 @@ public class ScheduleRepository : IScheduleRepository
         CancellationToken ct = default)
     {
         return await _context.ScheduleShifts
-            .AnyAsync(
-                s => s.DepartmentShiftId == departmentShiftId,
-                ct);
+            .AnyAsync(s => s.DepartmentShiftId == departmentShiftId, ct);
     }
 }
