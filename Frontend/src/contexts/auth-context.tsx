@@ -26,11 +26,18 @@ interface RegisterRequest {
   password: string;
 }
 
+interface RegisterFirstOrganizationRequest {
+  organizationName: string;
+  email: string;
+  password: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   login: (request: LoginRequest) => Promise<void>;
   register: (request: RegisterRequest) => Promise<void>;
+  registerFirstOrganization: (request: RegisterFirstOrganizationRequest) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -75,6 +82,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(currentUser);
   }
 
+  async function registerFirstOrganization(request: RegisterFirstOrganizationRequest) {
+    await apiRequest("/auth/register-first-organization", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+
+    const currentUser = await apiRequest<AuthUser>("/auth/me");
+    setUser(currentUser);
+  }
+
   async function logout() {
     await apiRequest("/auth/logout", {
       method: "POST",
@@ -90,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         login,
         register,
+        registerFirstOrganization,
         logout,
       }}
     >
