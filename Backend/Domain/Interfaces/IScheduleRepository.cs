@@ -10,6 +10,6 @@ public interface IScheduleRepository
     void Add(Schedule schedule);
 
     Task<bool> IsDepartmentShiftUsedAsync(
-        Guid departmentShiftIdentifier,
+        int departmentShiftId,
         CancellationToken ct = default);
 }
