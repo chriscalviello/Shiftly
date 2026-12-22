@@ -1,54 +1,80 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
-
-name: Build and deploy ASP.Net Core app to Azure Web App - Shiftly-Demo
+name: Build and deploy Shiftly to Azure App Service
 
 on:
   push:
     branches:
-      - 'main'
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: "8.0.x"
+  NODE_VERSION: "22"
+  AZURE_WEBAPP_NAME: "Shiftly-Demo"
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read #This is required for actions/checkout
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-      - name: Set up .NET Core
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.x'
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o ${{env.DOTNET_ROOT}}/myapp
+      - name: Install frontend dependencies
+        working-directory: Frontend
+        run: npm ci
 
-      - name: Upload artifact for deployment job
+      - name: Build frontend
+        working-directory: Frontend
+        run: npm run build
+
+      - name: Copy frontend into API static files
+        run: |
+          mkdir -p Backend/API/wwwroot
+          cp -R Frontend/dist/. Backend/API/wwwroot/
+
+      - name: Restore backend
+        run: dotnet restore Backend/Shiftly.sln
+
+      - name: Publish API and frontend
+        run: dotnet publish Backend/API/API.csproj --configuration Release --no-restore --output ./publish
+
+      - name: Upload deployment package
         uses: actions/upload-artifact@v4
         with:
-          name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          name: shiftly-app
+          path: ./publish
+          if-no-files-found: error
 
   deploy:
     runs-on: ubuntu-latest
     needs: build
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      contents: read
+      id-token: write
 
     steps:
-      - name: Download artifact from build job
+      - name: Download deployment package
         uses: actions/download-artifact@v4
         with:
-          name: .net-app
-      
-      - name: Login to Azure
+          name: shiftly-app
+          path: ./publish
+
+      - name: Sign in to Azure
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_B7CE3C7AA5F040E5BFC69E9648E154B6 }}
@@ -56,10 +82,8 @@ jobs:
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_C46A6E8BA1054E3CBC6D02C4196FB948 }}
 
       - name: Deploy to Azure Web App
-        id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'Shiftly-Demo'
-          slot-name: 'Production'
-          package: .
-          
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          slot-name: Production
+          package: ./publish
