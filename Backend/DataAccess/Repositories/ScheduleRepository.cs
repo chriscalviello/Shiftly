@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess.Repositories;
@@ -36,12 +36,12 @@ public class ScheduleRepository : IScheduleRepository
     }
 
     public async Task<bool> IsDepartmentShiftUsedAsync(
-        int departmentShiftId,
+        Guid departmentShiftIdentifier,
         CancellationToken ct = default)
     {
         return await _context.ScheduleShifts
             .AnyAsync(
-                s => s.DepartmentShiftId == departmentShiftId,
+                s => s.DepartmentShift.Identifier == departmentShiftIdentifier,
                 ct);
     }
 }
