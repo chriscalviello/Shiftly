@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function loadUser() {
     try {
-      const currentUser = await apiRequest<AuthUser>("/auth/me");
+      const currentUser = await apiRequest<AuthUser>("/api/auth/me");
       setUser(currentUser);
     } catch {
       setUser(null);
@@ -63,37 +63,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function login(request: LoginRequest) {
-    await apiRequest("/auth/login", {
+    await apiRequest("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(request),
     });
 
-    const currentUser = await apiRequest<AuthUser>("/auth/me");
+    const currentUser = await apiRequest<AuthUser>("/api/auth/me");
     setUser(currentUser);
   }
 
   async function register(request: RegisterRequest) {
-    await apiRequest("/auth/register", {
+    await apiRequest("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(request),
     });
 
-    const currentUser = await apiRequest<AuthUser>("/auth/me");
+    const currentUser = await apiRequest<AuthUser>("/api/auth/me");
     setUser(currentUser);
   }
 
   async function registerFirstOrganization(request: RegisterFirstOrganizationRequest) {
-    await apiRequest("/auth/register-first-organization", {
+    await apiRequest("/api/auth/register-first-organization", {
       method: "POST",
       body: JSON.stringify(request),
     });
 
-    const currentUser = await apiRequest<AuthUser>("/auth/me");
+    const currentUser = await apiRequest<AuthUser>("/api/auth/me");
     setUser(currentUser);
   }
 
   async function logout() {
-    await apiRequest("/auth/logout", {
+    await apiRequest("/api/auth/logout", {
       method: "POST",
     });
 

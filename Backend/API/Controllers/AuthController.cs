@@ -29,6 +29,7 @@ public class AuthController : ControllerBase
 
     [HttpGet("registration-status")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetRegistrationStatus(CancellationToken ct)
     {
         var requiresInitialSetup = !await _dbContext.Organizations.AnyAsync(ct);

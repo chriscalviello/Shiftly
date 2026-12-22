@@ -16,7 +16,12 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const apiEndpoint =
+    endpoint === "/api" || endpoint.startsWith("/api/")
+      ? endpoint
+      : `/api${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+
+  const response = await fetch(`${API_BASE_URL}${apiEndpoint}`, {
     ...options,
     credentials: "include",
     headers: {
