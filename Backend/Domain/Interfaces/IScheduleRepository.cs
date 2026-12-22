@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 
 public interface IScheduleRepository
 {
@@ -10,6 +10,6 @@ public interface IScheduleRepository
     void Add(Schedule schedule);
 
     Task<bool> IsDepartmentShiftUsedAsync(
-        int departmentShiftId,
+        Guid departmentShiftIdentifier,
         CancellationToken ct = default);
 }
