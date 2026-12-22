@@ -24,7 +24,7 @@ export function RegisterPage() {
   useEffect(() => {
     let isMounted = true;
 
-    apiRequest<RegistrationStatus>("/auth/registration-status")
+    apiRequest<RegistrationStatus>("/api/auth/registration-status", { cache: "no-store" })
       .then((status) => {
         if (isMounted) setRequiresInitialSetup(status.requiresInitialSetup);
       })
