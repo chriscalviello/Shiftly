@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { apiRequest, ApiError } from "@/lib/api-client";
+import { apiRequest } from "@/lib/api-client";
 
 export interface AuthUser {
   id: string;
