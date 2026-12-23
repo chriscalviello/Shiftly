@@ -2,26 +2,28 @@
 
 Shiftly is deployed as a single ASP.NET Core application. The GitHub Actions workflow builds the React frontend, copies its production assets into the API's `wwwroot`, publishes the .NET 8 API, and deploys the combined output to Azure App Service.
 
-## Important: SQLite and the App Service operating system
+## Database: Azure SQL Database
 
-The current MVP uses SQLite. **Use a Windows App Service (F1) for this setup. Do not select Linux while the application uses SQLite.** Microsoft's Linux App Service documentation explicitly warns that its network-mounted file system prevents the exclusive file locking SQLite requires.
+The application uses SQL Server through the EF Core SQL Server provider. The production database should be an Azure SQL Database; the SQL logical server can host separate databases for other applications.
 
-If you later want to use Linux App Service, migrate the database to a server database such as Azure SQL or PostgreSQL first.
+The API reads its connection string from the `DB_CONNECTION_STRING` App Service application setting. Do not commit connection strings, SQL passwords or other credentials to the repository.
 
-The API stores its default production SQLite database under `%HOME%/data/shiftly.db` (or the equivalent `HOME/data` path). App Service's home directory is the persistent location; do not change this to the deployment directory.
+In App Service, open **Settings > Environment variables** (or **Configuration > Application settings** in the older portal experience), add `DB_CONNECTION_STRING`, and set it to the connection string for the `shiftly-db` database. Save and restart the App Service.
+
+Use the database-specific connection string, not the logical server's master database. For initial setup, SQL authentication can be used with a dedicated database user; do not use the server administrator account for the application. Managed identity can be configured later to remove SQL passwords from application settings.
+
+The SQL logical server firewall must allow connections from the App Service. For initial setup, you can allow Azure services/resources to access the server or add the App Service's outbound IP addresses. Prefer a more restrictive network configuration when practical.
+
+The application applies EF Core migrations at startup. The first deployment to a newly created empty database creates the schema automatically. Back up the database before deploying schema changes after real data has been added.
 
 ## Azure App Service configuration
 
-In the App Service, configure:
-
-- **Operating System:** Windows
-- **Stack:** .NET 8 (if selecting a built-in stack)
+- **Operating System:** Linux
 - **Plan:** F1 is suitable for a lightweight demo / evaluation only.
 - **Application setting:** `ASPNETCORE_ENVIRONMENT=Production`
+- **Application setting:** `DB_CONNECTION_STRING` (Azure SQL connection string)
 
-The application automatically applies EF Core migrations at startup. Keep a backup before deploying schema changes once the database contains data.
-
-The F1 plan is heavily constrained (shared compute, 60 CPU minutes per day and 1 GB storage) and has no SLA. It is not intended for production workloads. Expect cold starts, throttling or temporary unavailability under load.
+The F1 plan is heavily constrained and has no SLA. It is not intended for production workloads. Expect cold starts, throttling or temporary unavailability under load.
 
 ## GitHub Actions
 
@@ -39,21 +41,22 @@ Make sure these repository secrets exist and that the federated credential in Az
 
 - Frontend: `https://<app-name>.azurewebsites.net/`
 - API: `https://<app-name>.azurewebsites.net/api/...`
+- Swagger: `https://<app-name>.azurewebsites.net/swagger`
 
-The frontend uses same-origin API requests, so no production CORS origin or frontend API URL is required. Swagger remains enabled only in Development.
+The frontend uses same-origin API requests, so no production CORS origin or frontend API URL is required.
 
 ## First deployment checklist
 
-1. Create/configure the App Service as **Windows + F1**.
-2. Add `ASPNETCORE_ENVIRONMENT=Production` under Configuration > Application settings.
-3. Confirm the three GitHub Actions secrets and Azure federated credential are configured.
-4. Merge the deployment branch into `main`, or manually run the workflow against the deployment branch for a first test.
-5. After deployment, open the site, register against an existing organization identifier, sign in, and verify departments, team and schedule pages.
-6. Restart the App Service and verify that the database and login still work.
+1. Create the Azure SQL database named `shiftly-db`.
+2. Configure its firewall/networking to allow the App Service to connect.
+3. Add `DB_CONNECTION_STRING` to App Service environment variables. Use the `shiftly-db` catalog and a dedicated application login.
+4. Confirm the three GitHub Actions secrets and Azure federated credential are configured.
+5. Merge the database migration branch into `main`, or manually run the workflow against the branch for a first test.
+6. After deployment, open the site and verify that the database schema was created and the registration flow works.
+7. Restart the App Service and verify the database and login still work.
 
 ## Current MVP limitations
 
-- SQLite is intended for a single-instance demo, not concurrent production traffic or horizontal scaling.
 - F1 has very limited compute and storage and may sleep when idle.
+- The Azure SQL free offer has monthly compute and storage limits; configure its free-limit behavior to pause rather than incur overage charges.
 - No custom domain, staging slot, autoscaling or production availability guarantee is included.
-- Use a managed database and a paid App Service tier before treating this as a production service.
