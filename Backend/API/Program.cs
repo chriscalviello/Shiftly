@@ -11,7 +11,6 @@ using API.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -70,30 +69,21 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
+// Azure App Service supplies DB_CONNECTION_STRING as an application setting.
+// ConnectionStrings:Default can also be used for local development.
 var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
                        ?? builder.Configuration.GetConnectionString("Default");
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    if (!builder.Environment.IsDevelopment() &&
-        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("HOME")))
-    {
-        // App Service's HOME directory is persistent across app restarts and deployments.
-        var dataDirectory = Path.Combine(
-            Environment.GetEnvironmentVariable("HOME")!,
-            "data");
-
-        Directory.CreateDirectory(dataDirectory);
-        connectionString = $"Data Source={Path.Combine(dataDirectory, "shiftly.db")}";
-    }
-    else
-    {
-        connectionString = "Data Source=app.db";
-    }
+    throw new InvalidOperationException(
+        "Database connection string is missing. Set DB_CONNECTION_STRING or ConnectionStrings:Default.");
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
+    options.UseSqlServer(
+        connectionString,
+        sqlServerOptions => sqlServerOptions.EnableRetryOnFailure()));
 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IOrganizationAccessService, OrganizationAccessService>();
@@ -122,7 +112,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Serve the built React application from the same origin as the API.
-// This keeps cookie authentication same-site and avoids production CORS configuration.
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
