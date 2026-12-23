@@ -45,55 +45,79 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.OrganizationName))
             return BadRequest("Organization name is required.");
 
-        // The first organization and its administrator must be created together.
-        // The transaction prevents a partially-created setup if account creation fails.
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(ct);
+        // SQL Server's retrying execution strategy requires the entire transaction
+        // to execute as a single retriable operation.
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
 
-        if (await _dbContext.Organizations.AnyAsync(ct))
-            return Conflict("Initial setup has already been completed. Use your organization code to register.");
-
-        var organization = new Organization(request.OrganizationName);
-        _dbContext.Organizations.Add(organization);
-        await _dbContext.SaveChangesAsync(ct);
-
-        var user = new ApplicationUser
+        var outcome = await strategy.ExecuteAsync(async () =>
         {
-            UserName = request.Email,
-            Email = request.Email,
-            OrganizationId = organization.Id
-        };
+            await using var transaction =
+                await _dbContext.Database.BeginTransactionAsync(ct);
 
-        var createResult = await _userManager.CreateAsync(user, request.Password);
-        if (!createResult.Succeeded)
-        {
-            await transaction.RollbackAsync(ct);
-            return BadRequest(new
+            if (await _dbContext.Organizations.AnyAsync(ct))
             {
-                Errors = createResult.Errors.Select(e => e.Description)
-            });
-        }
+                return (
+                    Result: (IActionResult)Conflict(
+                        "Initial setup has already been completed. Use your organization code to register."),
+                    User: (ApplicationUser?)null
+                );
+            }
 
-        var roleResult = await _userManager.AddToRoleAsync(user, "Admin");
-        if (!roleResult.Succeeded)
-        {
-            await transaction.RollbackAsync(ct);
-            return StatusCode(StatusCodes.Status500InternalServerError, new
+            var organization = new Organization(request.OrganizationName);
+            _dbContext.Organizations.Add(organization);
+            await _dbContext.SaveChangesAsync(ct);
+
+            var user = new ApplicationUser
             {
-                Errors = roleResult.Errors.Select(e => e.Description)
-            });
-        }
+                UserName = request.Email,
+                Email = request.Email,
+                OrganizationId = organization.Id
+            };
 
-        await transaction.CommitAsync(ct);
-        await _signInManager.SignInAsync(user, isPersistent: false);
+            var createResult = await _userManager.CreateAsync(user, request.Password);
+            if (!createResult.Succeeded)
+            {
+                await transaction.RollbackAsync(ct);
+                return (
+                    Result: (IActionResult)BadRequest(new
+                    {
+                        Errors = createResult.Errors.Select(e => e.Description)
+                    }),
+                    User: (ApplicationUser?)null
+                );
+            }
 
-        return Ok(new
-        {
-            user.Id,
-            user.Email,
-            OrganizationIdentifier = organization.Identifier,
-            Organization = organization.Name,
-            IsAdmin = true
+            var roleResult = await _userManager.AddToRoleAsync(user, "Admin");
+            if (!roleResult.Succeeded)
+            {
+                await transaction.RollbackAsync(ct);
+                return (
+                    Result: (IActionResult)StatusCode(
+                        StatusCodes.Status500InternalServerError,
+                        new { Errors = roleResult.Errors.Select(e => e.Description) }),
+                    User: (ApplicationUser?)null
+                );
+            }
+
+            await transaction.CommitAsync(ct);
+
+            return (
+                Result: (IActionResult)Ok(new
+                {
+                    user.Id,
+                    user.Email,
+                    OrganizationIdentifier = organization.Identifier,
+                    Organization = organization.Name,
+                    IsAdmin = true
+                }),
+                User: user
+            );
         });
+
+        if (outcome.User is not null)
+            await _signInManager.SignInAsync(outcome.User, isPersistent: false);
+
+        return outcome.Result;
     }
 
     [HttpPost("register")]
