@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Keep SQLite migration history out of EF Core migration discovery. -->
+    <Compile Remove="Migrations\SqliteArchive\**\*.cs" />
     <None Remove="Repositories\" />
     <None Remove="Migrations\" />
     <None Remove="Identity\" />
